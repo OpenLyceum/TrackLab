@@ -126,6 +126,9 @@ describe("Memory leak regression", () => {
     const afterConstruct = listenerCount(playback.currentTimeProperty);
     // Each of these triggers replaceScrubber().
     playback.updateDuration(10);
+    // An overflowing frame count must leave a usable scrubber that can be replaced.
+    playback.updateDuration(Number.MAX_VALUE);
+    expect(listenerCount(playback.currentTimeProperty)).toBe(afterConstruct);
     playback.updateDuration(20);
     playback.frameRateProperty.value = 60;
     expect(listenerCount(playback.currentTimeProperty)).toBe(afterConstruct);

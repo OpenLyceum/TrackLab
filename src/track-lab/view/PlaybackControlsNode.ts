@@ -192,6 +192,11 @@ export class PlaybackControlsNode extends HBox {
       if (Number.isFinite(duration) && duration > 0 && frameRate > 0) {
         const knownCount = playback.totalFrameCountProperty.value;
         const totalFrames = knownCount > 0 ? knownCount : roundSymmetric(duration * frameRate);
+        // A finite duration can still overflow when converted to frames. Without
+        // a finite upper bound the tick loops would allocate nodes indefinitely.
+        if (!Number.isFinite(totalFrames)) {
+          return newScrubber;
+        }
         const { majorInterval, minorInterval } = calculateTickInterval(totalFrames);
 
         // Add major ticks
