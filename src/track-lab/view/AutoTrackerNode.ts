@@ -8,12 +8,22 @@
 import type { TReadOnlyProperty } from "scenerystack/axon";
 import { type Dimension2, type Transform3, Vector2 } from "scenerystack/dot";
 import { Shape } from "scenerystack/kite";
-import { DragListener, Line, Node, Path, Rectangle, Text, VBox } from "scenerystack/scenery";
+import {
+  DragListener,
+  KeyboardDragListener,
+  KeyboardListener,
+  Line,
+  Node,
+  Path,
+  Rectangle,
+  Text,
+  VBox,
+} from "scenerystack/scenery";
 import { PhetFont } from "scenerystack/scenery-phet";
 import { Tandem } from "scenerystack/tandem";
 import { StringManager } from "../../i18n/StringManager.js";
 import TrackLabColors from "../../TrackLabColors.js";
-import { VIDEO_HEIGHT, VIDEO_WIDTH } from "../../TrackLabConstants.js";
+import { OVERLAY_DRAG_SPEED, OVERLAY_SHIFT_DRAG_SPEED, VIDEO_HEIGHT, VIDEO_WIDTH } from "../../TrackLabConstants.js";
 import TrackLabNamespace from "../../TrackLabNamespace.js";
 import type { TrackingModel } from "../model/TrackingModel.js";
 
@@ -104,6 +114,8 @@ export class AutoTrackerNode extends Node {
       fill: "transparent",
       cursor: "crosshair",
       tagName: "div",
+      focusable: true,
+      accessibleHelpText: StringManager.getInstance().getA11yStrings().selectRegionStringProperty,
       accessibleName: autoTrackerStrings.videoTrackingAreaStringProperty,
     });
     this.addChild(hitArea);
@@ -169,10 +181,8 @@ export class AutoTrackerNode extends Node {
     this.addChild(this.crosshairV);
 
     // ── Drag listener: region selection ──────────────────────────────────
-    // Rubber-band ROI selection is pointer-only; there is no sensible keyboard
-    // mapping for freeform region drawing (auto-tracker init needs a box).
-    const dragListener = new DragListener({
-      start: (event) => {
+    const selection = {
+      start: (point: Vector2) => {
         this.trailHead = 0;
         this.trailSize = 0;
         // resetTracker() increments the model's version counter so any in-flight
@@ -184,16 +194,15 @@ export class AutoTrackerNode extends Node {
         this.hintText.visible = false;
         this.errorText.visible = false;
 
-        this.selStart = this.globalToLocalPoint(event.pointer.point);
+        this.selStart = point;
         this.selecting = true;
         this.selectionRect.setRect(this.selStart.x, this.selStart.y, 0, 0);
         this.selectionRect.visible = true;
       },
-      drag: (event) => {
+      drag: (p: Vector2) => {
         if (!this.selecting) {
           return;
         }
-        const p = this.globalToLocalPoint(event.pointer.point);
         this.selectionRect.setRect(
           Math.min(this.selStart.x, p.x),
           Math.min(this.selStart.y, p.y),
@@ -201,18 +210,17 @@ export class AutoTrackerNode extends Node {
           Math.abs(p.y - this.selStart.y),
         );
       },
-      end: (event) => {
+      end: (p: Vector2 | null) => {
         if (!this.selecting) {
           return;
         }
         this.selecting = false;
         this.selectionRect.visible = false;
 
-        if (!event) {
+        if (!p) {
           this.hintText.visible = true;
           return;
         }
-        const p = this.globalToLocalPoint(event.pointer.point);
         const region = {
           x: Math.min(this.selStart.x, p.x),
           y: Math.min(this.selStart.y, p.y),
@@ -262,6 +270,58 @@ export class AutoTrackerNode extends Node {
           this.hintText.visible = true;
         }
       },
+    };
+
+    const cursor = new Rectangle(-4, -4, 8, 8, {
+      stroke: TrackLabColors.trackerCrosshairStrokeProperty,
+      pickable: false,
+      visible: false,
+    });
+    this.addChild(cursor);
+    const moveCursor = new KeyboardDragListener({
+      dragSpeed: OVERLAY_DRAG_SPEED,
+      shiftDragSpeed: OVERLAY_SHIFT_DRAG_SPEED,
+      drag: (_event, listener) => {
+        cursor.visible = true;
+        cursor.translation = hitArea.localBounds.closestPointTo(cursor.translation.plus(listener.modelDelta));
+        selection.drag(cursor.translation);
+      },
+      tandem: Tandem.OPT_OUT,
+    });
+    const markCorner = new KeyboardListener({
+      keys: ["enter"],
+      fire: () => {
+        if (this.selecting) {
+          selection.end(cursor.translation);
+          cursor.visible = false;
+        } else {
+          selection.start(cursor.translation);
+          cursor.visible = true;
+        }
+      },
+    });
+    hitArea.addInputListener(moveCursor);
+    hitArea.addInputListener(markCorner);
+    hitArea.addInputListener({
+      focus: () => {
+        cursor.visible = true;
+      },
+      blur: () => {
+        if (cursor.visible) {
+          selection.end(null);
+          cursor.visible = false;
+        }
+      },
+    });
+
+    // Pointer-only drag. Arrow keys and Enter select the same two corners above.
+    const dragListener = new DragListener({
+      start: (event) => {
+        cursor.visible = false;
+        selection.start(this.globalToLocalPoint(event.pointer.point));
+      },
+      drag: (event) => selection.drag(this.globalToLocalPoint(event.pointer.point)),
+      end: (event) => selection.end(event && this.globalToLocalPoint(event.pointer.point)),
       tandem: Tandem.OPT_OUT,
     });
     hitArea.addInputListener(dragListener);
@@ -269,6 +329,7 @@ export class AutoTrackerNode extends Node {
     // ── Resize hit-area when the loaded video's display dimensions change ──
     const videoDimensionsListener = (dims: Dimension2) => {
       hitArea.setRect(0, 0, dims.width, dims.height);
+      cursor.translation = hitArea.center;
       centeredLabels.center = new Vector2(dims.width / 2, dims.height / 2);
     };
     videoDimensionsProperty.link(videoDimensionsListener);
@@ -352,6 +413,11 @@ export class AutoTrackerNode extends Node {
       videoDimensionsProperty.unlink(videoDimensionsListener);
       this.tracking.resetTracker();
       // Both link to sim-lifetime string Properties (accessible name, hint).
+      for (const listener of [moveCursor, markCorner, dragListener]) {
+        hitArea.removeInputListener(listener);
+        listener.dispose();
+      }
+      cursor.dispose();
       hitArea.dispose();
       this.hintText.dispose();
     };

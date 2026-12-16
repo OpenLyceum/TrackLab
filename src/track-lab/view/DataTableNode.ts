@@ -19,7 +19,17 @@
 
 import { BooleanProperty, type TReadOnlyProperty } from "scenerystack/axon";
 import { Vector2 } from "scenerystack/dot";
-import { DOM, DragListener, HBox, Node, Rectangle, RichDragListener, Text, VBox } from "scenerystack/scenery";
+import {
+  DOM,
+  DragListener,
+  HBox,
+  KeyboardDragListener,
+  Node,
+  Rectangle,
+  RichDragListener,
+  Text,
+  VBox,
+} from "scenerystack/scenery";
 import { PhetFont } from "scenerystack/scenery-phet";
 import { Panel } from "scenerystack/sun";
 import { Tandem } from "scenerystack/tandem";
@@ -163,6 +173,9 @@ export class DataTableNode extends Node {
 
     // ── Title row ─────────────────────────────────────────────────────────────
     const titleLabel = new Text(dataTableStrings.titleStringProperty, {
+      tagName: "div",
+      focusable: true,
+      accessibleName: StringManager.getInstance().getA11yStrings().moveTableStringProperty,
       font: TITLE_FONT,
       fill: TrackLabColors.textOnDarkProperty,
     });
@@ -416,6 +429,18 @@ export class DataTableNode extends Node {
     this.isResizingProperty.link(isResizingListener);
 
     // ── Pan drag ──────────────────────────────────────────────────────────────
+    // Keep arrow keys on the title so resize handles receive their own drags.
+    const moveTable = new KeyboardDragListener({
+      dragSpeed: OVERLAY_DRAG_SPEED,
+      shiftDragSpeed: OVERLAY_SHIFT_DRAG_SPEED,
+      drag: (_event, listener) => {
+        this.translation = this.translation.plus(listener.modelDelta);
+      },
+      tandem: Tandem.OPT_OUT,
+    });
+    titleLabel.addInputListener(moveTable);
+
+    // Pointer-only on the whole table. Arrow keys move it via the title.
     let panStartPosition: Vector2 | null = null;
     let panStartPointerPoint: Vector2 | null = null;
     this.cursor = "grab";
@@ -456,6 +481,8 @@ export class DataTableNode extends Node {
       // ButtonNode does not dispose its content, so the label row goes separately.
       exportButton.dispose();
       exportButtonContent.disposeSubtree();
+      titleLabel.removeInputListener(moveTable);
+      moveTable.dispose();
       titleLabel.dispose();
       for (const listener of resizeListeners) {
         listener.dispose();

@@ -211,6 +211,8 @@
     "graphResizeTopRight": "Redimensionar la gráfica — esquina superior derecha",
     "graphResizeBottomLeft": "Redimensionar la gráfica — esquina inferior izquierda",
     "graphResizeBottomRight": "Redimensionar la gráfica — esquina inferior derecha",
+    "moveTable": "Mover la tabla de datos",
+    "selectRegion": "Mueve el cursor con las flechas. Pulsa Intro en una esquina del objeto y luego en la esquina opuesta.",
     "tableResizeTopLeft": "Redimensionar la tabla de datos — esquina superior izquierda",
     "tableResizeTopRight": "Redimensionar la tabla de datos — esquina superior derecha",
     "tableResizeBottomLeft": "Redimensionar la tabla de datos — esquina inferior izquierda",

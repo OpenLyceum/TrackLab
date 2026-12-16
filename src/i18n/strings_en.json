@@ -211,6 +211,8 @@
     "graphResizeTopRight": "Graph resize — top-right corner",
     "graphResizeBottomLeft": "Graph resize — bottom-left corner",
     "graphResizeBottomRight": "Graph resize — bottom-right corner",
+    "moveTable": "Move data table",
+    "selectRegion": "Move the cursor with the arrow keys. Press Enter at one corner of the object, then at the opposite corner.",
     "tableResizeTopLeft": "Data table resize — top-left corner",
     "tableResizeTopRight": "Data table resize — top-right corner",
     "tableResizeBottomLeft": "Data table resize — bottom-left corner",

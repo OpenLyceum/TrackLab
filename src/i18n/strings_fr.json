@@ -211,6 +211,8 @@
     "graphResizeTopRight": "Redimensionnement du graphique — coin supérieur droit",
     "graphResizeBottomLeft": "Redimensionnement du graphique — coin inférieur gauche",
     "graphResizeBottomRight": "Redimensionnement du graphique — coin inférieur droit",
+    "moveTable": "Déplacer le tableau de données",
+    "selectRegion": "Déplacez le curseur avec les flèches. Appuyez sur Entrée à un coin de l’objet, puis au coin opposé.",
     "tableResizeTopLeft": "Redimensionnement du tableau — coin supérieur gauche",
     "tableResizeTopRight": "Redimensionnement du tableau — coin supérieur droit",
     "tableResizeBottomLeft": "Redimensionnement du tableau — coin inférieur gauche",
