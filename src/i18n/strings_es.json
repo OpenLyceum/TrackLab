@@ -231,6 +231,9 @@
     "playingLabel": "en marcha",
     "pausedLabel": "en pausa",
     "infoButton": "Información",
-    "calibrationUnit": "Unidad de longitud de calibración"
+    "calibrationUnit": "Unidad de longitud de calibración",
+    "videoSource": "Fuente de video",
+    "graphXAxis": "Eje horizontal de la gráfica",
+    "graphYAxis": "Eje vertical de la gráfica"
   }
 }

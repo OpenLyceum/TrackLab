@@ -231,6 +231,9 @@
     "playingLabel": "en cours",
     "pausedLabel": "en pause",
     "infoButton": "Informations",
-    "calibrationUnit": "Unité de longueur d'étalonnage"
+    "calibrationUnit": "Unité de longueur d'étalonnage",
+    "videoSource": "Source vidéo",
+    "graphXAxis": "Axe horizontal du graphique",
+    "graphYAxis": "Axe vertical du graphique"
   }
 }

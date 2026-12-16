@@ -90,6 +90,11 @@ export class WebcamPanel extends Node {
     this.cameraSelect = document.createElement("select");
     this.cameraSelect.style.font = CAMERA_SELECT_FONT;
     this.cameraSelect.style.padding = CAMERA_SELECT_PADDING;
+    const cameraAriaLabelListener = (label: string): void => {
+      this.cameraSelect.setAttribute("aria-label", label);
+    };
+    this.webcamStrings.cameraStringProperty.link(cameraAriaLabelListener);
+    this.cameraAriaLabelListener = cameraAriaLabelListener;
     const cameraSelectDom = new DOM(this.cameraSelect, { allowInput: true });
 
     this.cameraSelect.addEventListener("change", async () => {
@@ -198,6 +203,7 @@ export class WebcamPanel extends Node {
       scale: FPS_PICKER_SCALE,
       touchAreaXDilation: 10,
       touchAreaYDilation: 5,
+      accessibleName: StringManager.getInstance().getVideo().frameRateStringProperty,
       tandem: Tandem.OPT_OUT,
     });
 
@@ -285,6 +291,7 @@ export class WebcamPanel extends Node {
    */
   private readonly panelContent: Node;
   private readonly videoBackgroundListener: (c: Color) => void;
+  private readonly cameraAriaLabelListener: (label: string) => void;
   private readonly _stopButton: ReturnType<typeof createTrackLabButton>;
   private readonly webcamStrings: ReturnType<StringManager["getWebcam"]>;
 
@@ -516,6 +523,7 @@ export class WebcamPanel extends Node {
   public override dispose(): void {
     this.cleanup();
     TrackLabColors.videoBackgroundColorProperty.unlink(this.videoBackgroundListener);
+    this.webcamStrings.cameraStringProperty.unlink(this.cameraAriaLabelListener);
     this.panelContent.disposeSubtree();
     super.dispose();
   }

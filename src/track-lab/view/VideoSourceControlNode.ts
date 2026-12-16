@@ -358,6 +358,7 @@ export class VideoSourceControlNode extends HBox {
         buttonFill: TrackLabColors.comboBoxButtonFillProperty,
         listFill: TrackLabColors.comboBoxListFillProperty,
         highlightFill: TrackLabColors.comboBoxHighlightFillProperty,
+        accessibleName: StringManager.getInstance().getA11y().videoSourceStringProperty,
       });
     };
 

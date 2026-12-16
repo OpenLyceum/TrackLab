@@ -96,6 +96,7 @@ export class GraphControlsPanel {
       listFill: TrackLabColors.controlPanelFillProperty,
       listStroke: TrackLabColors.controlPanelStrokeProperty,
       highlightFill: TrackLabColors.controlPanelStrokeProperty,
+      accessibleName: StringManager.getInstance().getA11y().graphXAxisStringProperty,
     });
   }
 
@@ -125,6 +126,7 @@ export class GraphControlsPanel {
       listFill: TrackLabColors.controlPanelFillProperty,
       listStroke: TrackLabColors.controlPanelStrokeProperty,
       highlightFill: TrackLabColors.controlPanelStrokeProperty,
+      accessibleName: StringManager.getInstance().getA11y().graphYAxisStringProperty,
     });
   }
 

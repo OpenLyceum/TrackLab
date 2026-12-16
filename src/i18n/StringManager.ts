@@ -492,6 +492,9 @@ export class StringManager {
     graphPanelHeaderStringProperty: ReadOnlyProperty<string>;
     videoPanelHandleStringProperty: ReadOnlyProperty<string>;
     videoPanelResizeHandleStringProperty: ReadOnlyProperty<string>;
+    videoSourceStringProperty: ReadOnlyProperty<string>;
+    graphXAxisStringProperty: ReadOnlyProperty<string>;
+    graphYAxisStringProperty: ReadOnlyProperty<string>;
   } {
     return {
       infoDialogTab1StringProperty: stringProperties.a11y.infoDialogTab1StringProperty,
@@ -538,6 +541,9 @@ export class StringManager {
       graphPanelHeaderStringProperty: stringProperties.a11y.graphPanelHeaderStringProperty,
       videoPanelHandleStringProperty: stringProperties.a11y.videoPanelHandleStringProperty,
       videoPanelResizeHandleStringProperty: stringProperties.a11y.videoPanelResizeHandleStringProperty,
+      videoSourceStringProperty: stringProperties.a11y.videoSourceStringProperty,
+      graphXAxisStringProperty: stringProperties.a11y.graphXAxisStringProperty,
+      graphYAxisStringProperty: stringProperties.a11y.graphYAxisStringProperty,
     };
   }
 

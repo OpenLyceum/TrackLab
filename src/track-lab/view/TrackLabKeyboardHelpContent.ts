@@ -11,6 +11,8 @@
  *  • SliderControlsKeyboardHelpSection — Left/Right arrows on the scrubber (HSlider)
  *
  * Right column
+ *  • ComboBoxKeyboardHelpSection           — Arrow keys, Enter, Escape on combo boxes
+ *                                            (video source, graph axes, calibration unit)
  *  • MoveDraggableItemsKeyboardHelpSection — Arrow keys on draggable overlays
  *                                            (coordinate system, calibration, tape, angle)
  *  • BasicActionsKeyboardHelpSection       — Tab, press buttons, toggle checkboxes,
@@ -23,6 +25,7 @@
 import {
   ArrowKeyIconDisplay,
   BasicActionsKeyboardHelpSection,
+  ComboBoxKeyboardHelpSection,
   KeyboardHelpSection,
   KeyboardHelpSectionRow,
   MoveDraggableItemsKeyboardHelpSection,
@@ -55,6 +58,8 @@ export class TrackLabKeyboardHelpContent extends TwoColumnKeyboardHelpContent {
         ]),
       ],
       [
+        // Video source, graph X/Y axis, and calibration unit selectors.
+        new ComboBoxKeyboardHelpSection(),
         // Coordinate system, calibration tool, measuring tape, angle tool are all
         // draggable via RichDragListener (arrow keys + Shift for smaller steps).
         new MoveDraggableItemsKeyboardHelpSection(),

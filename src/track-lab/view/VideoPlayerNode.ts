@@ -7,7 +7,7 @@
 
 import { DerivedProperty } from "scenerystack/axon";
 import { Bounds2, Dimension2, roundSymmetric, Vector2 } from "scenerystack/dot";
-import { Circle, DOM, Node, Rectangle, RichDragListener, Text } from "scenerystack/scenery";
+import { Circle, DOM, KeyboardListener, Node, Rectangle, RichDragListener, Text } from "scenerystack/scenery";
 import { PhetFont } from "scenerystack/scenery-phet";
 import TrackLabColors from "../../TrackLabColors.js";
 import { VIDEO_HEIGHT, VIDEO_WIDTH } from "../../TrackLabConstants.js";
@@ -421,12 +421,19 @@ export class VideoPlayerNode extends Node {
     model.playback.videoTransformProperty.link(videoTransformListener);
 
     // ── Keyboard shortcuts ─────────────────────────────────────────────────
-    const onKeyDown = this.createKeyboardHandler(model);
-    document.addEventListener("keydown", onKeyDown, { signal });
+    const homeShortcutListener = KeyboardListener.createGlobal(this, {
+      keys: ["home"],
+      fire: () => {
+        if (model.playback.videoLoadedProperty.value) {
+          this.rewindToStart();
+        }
+      },
+    });
 
     // Store cleanup function
     this.disposeVideoPlayer = () => {
-      listenerController.abort(); // removes keydown + all videoElement listeners at once
+      homeShortcutListener.dispose();
+      listenerController.abort(); // removes all videoElement listeners at once
       model.overlayTools.videoContentVisibleProperty.unlink(videoContentVisibleListener);
       TrackLabColors.videoBackgroundColorProperty.unlink(videoBackgroundListener);
       TrackLabColors.panelHeaderColorProperty.unlink(panelHeaderColorListener);
@@ -471,18 +478,6 @@ export class VideoPlayerNode extends Node {
    */
   public addVideoOverlay(node: Node): void {
     this.videoContentLayer.addChild(node);
-  }
-
-  /** Factory for the document-level keyboard handler for this player instance. */
-  private createKeyboardHandler(model: TrackLabModel): (e: KeyboardEvent) => void {
-    return (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
-        return;
-      }
-      if (e.key === "Home" && model.playback.videoLoadedProperty.value) {
-        this.rewindToStart();
-      }
-    };
   }
 
   public override dispose(): void {

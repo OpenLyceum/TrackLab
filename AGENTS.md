@@ -66,7 +66,7 @@ Follows the shared [OpenLyceum accessibility convention](https://github.com/Open
 | `vitest.config.ts` | `happy-dom` environment, `setupFiles`, `execArgv: ["--expose-gc"]` |
 | `tests/setup.ts` | Canvas / AudioContext mocks + `init({ name: "…" })` before SceneryStack imports |
 | `tests/**/*.test.ts` | Model/physics unit tests — mirror `src/` under `tests/` |
-| `tests/memory-leak.test.ts` | WeakRef + `forceGC` dispose regression (fleet pattern); TrackRowNode rebuilds on track add/remove through a live `TrackListPanel`; `VideoPlayerNode` / `VideoSourceControlNode` teardown (listener counts, document `keydown`, hidden file input, `<video>` and blob-URL release). `VideoPlayerNode` is never disposed while the sim runs, but its `dispose()` is complete and tested |
+| `tests/memory-leak.test.ts` | WeakRef + `forceGC` dispose regression (fleet pattern); TrackRowNode rebuilds on track add/remove through a live `TrackListPanel`; `VideoPlayerNode` / `VideoSourceControlNode` teardown (listener counts, global Home hotkey, hidden file input, `<video>` and blob-URL release). `VideoPlayerNode` is never disposed while the sim runs, but its `dispose()` is complete and tested |
 | `tsconfig.test.json` | Typecheck config for `tests/` (adds `node` types), run by `npm run check` |
 
 Actual specs:

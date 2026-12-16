@@ -231,6 +231,9 @@
     "playingLabel": "playing",
     "pausedLabel": "paused",
     "infoButton": "Information",
-    "calibrationUnit": "Calibration length unit"
+    "calibrationUnit": "Calibration length unit",
+    "videoSource": "Video source",
+    "graphXAxis": "Graph horizontal axis",
+    "graphYAxis": "Graph vertical axis"
   }
 }

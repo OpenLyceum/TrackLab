@@ -8,7 +8,7 @@
  */
 
 import { BooleanProperty, NumberProperty, Property, type TReadOnlyProperty } from "scenerystack/axon";
-import { Color, KeyboardDragDirectionToKeyStringPropertiesMap, Node } from "scenerystack/scenery";
+import { Color, globalHotkeyRegistry, KeyboardDragDirectionToKeyStringPropertiesMap, Node } from "scenerystack/scenery";
 import { describe, expect, it, vi } from "vitest";
 import { StringManager } from "../src/i18n/StringManager.js";
 import TrackLabColors from "../src/TrackLabColors.js";
@@ -216,6 +216,7 @@ const webcamPanelLinkedProperties: readonly object[] = [
   webcamStrings.cameraStringProperty,
   webcamStrings.recordFromWebcamStringProperty,
   stringManager.getUI().fpsStringProperty,
+  stringManager.getVideo().frameRateStringProperty,
   webcamFrameRateProperty,
   // Linked by hand to style the preview and review <video> elements.
   TrackLabColors.videoBackgroundColorProperty,
@@ -464,6 +465,7 @@ const videoSourceControlLinkedProperties: readonly object[] = [
   videoSourceStrings.openVideoFileStringProperty,
   videoSourceStrings.recordWebcamStringProperty,
   videoPlayerA11y.toggleVideoVisibilityStringProperty,
+  videoPlayerA11y.videoSourceStringProperty,
   trackLabModel.sources.webcamRecordingsProperty,
   trackLabModel.sources.uploadedVideosProperty,
   trackLabModel.sources.isUserVideoProperty,
@@ -556,19 +558,22 @@ describe("VideoPlayerNode", () => {
     });
   });
 
-  it("stops handling document keydown after dispose", () => {
+  it("unregisters its global Home hotkey on dispose", () => {
     const model = new TrackLabModel();
     const seekToStart = vi.spyOn(model.playback, "seekToStart");
     model.playback.updateDuration(10); // the Home shortcut only acts once a video is loaded
+    const before = new Set(globalHotkeyRegistry.hotkeysProperty.value);
     const node = new VideoPlayerNode(model, videoPlayerListParent);
     try {
-      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Home" }));
+      const added = [...globalHotkeyRegistry.hotkeysProperty.value].filter((h) => !before.has(h));
+      const homeHotkey = added.find((h) => h.keyStringProperty.value === "home");
+      expect(homeHotkey).toBeDefined();
+      homeHotkey!.fire(null);
       expect(seekToStart).toHaveBeenCalledTimes(1);
     } finally {
       node.dispose();
     }
-    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Home" }));
-    expect(seekToStart).toHaveBeenCalledTimes(1);
+    expect(globalHotkeyRegistry.hotkeysProperty.value.size).toBe(before.size);
   });
 
   it("waits for the finite duration published by the WebM metadata seek", () => {
