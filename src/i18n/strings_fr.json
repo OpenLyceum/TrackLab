@@ -234,6 +234,15 @@
     "calibrationUnit": "Unité de longueur d'étalonnage",
     "videoSource": "Source vidéo",
     "graphXAxis": "Axe horizontal du graphique",
-    "graphYAxis": "Axe vertical du graphique"
+    "graphYAxis": "Axe vertical du graphique",
+    "responses": {
+      "axesShown": "Axes de coordonnées affichés.",
+      "axesHidden": "Axes de coordonnées masqués.",
+      "calibrationShown": "Outil de calibration affiché.",
+      "calibrationHidden": "Outil de calibration masqué.",
+      "trackAddedPattern": "Piste {{symbol}} ajoutée.",
+      "trackRemovedPattern": "Piste {{symbol}} supprimée.",
+      "pointRecordedPattern": "Point enregistré pour la piste {{symbol}} à l'image {{frame}}."
+    }
   }
 }

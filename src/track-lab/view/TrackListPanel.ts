@@ -14,6 +14,7 @@
  */
 
 import { BooleanProperty, DerivedProperty, type TReadOnlyProperty } from "scenerystack/axon";
+import { StringUtils } from "scenerystack/phetcommon";
 import { Circle, Node, Rectangle, Text, VBox } from "scenerystack/scenery";
 import { PhetFont } from "scenerystack/scenery-phet";
 import { Checkbox, Panel } from "scenerystack/sun";
@@ -55,7 +56,7 @@ const SYMBOL_FONT = new PhetFont({ size: 12, weight: "bold" }); // reduced from 
 class TrackRowNode extends Node {
   private readonly disposeTrackRowNode: () => void;
 
-  public constructor(track: Track, tracking: TrackingModel) {
+  public constructor(track: Track, tracking: TrackingModel, onRemoveTrack: (symbol: string) => void) {
     super();
 
     // colorIndex is always in range 0..TRACK_COLORS.length-1 by construction
@@ -127,7 +128,11 @@ class TrackRowNode extends Node {
     // ── Trash button (right side) ─────────────────────────────────────────
     const trashButton = createTrackLabButton(makeTrashIcon(), {
       baseColor: TrackLabColors.trashButtonBaseProperty,
-      listener: () => tracking.removeTrack(track.id),
+      listener: () => {
+        const symbol = track.symbol;
+        tracking.removeTrack(track.id);
+        onRemoveTrack(symbol);
+      },
       accessibleName: removeNameProperty,
     });
     trashButton.centerY = ROW_CY;
@@ -164,6 +169,7 @@ export class TrackListPanel extends Panel {
 
   public constructor(tracking: TrackingModel, videoLoadedProperty: TReadOnlyProperty<boolean>) {
     const trackListStrings = StringManager.getInstance().getTrackList();
+    const responses = StringManager.getInstance().getA11yStrings().responses;
 
     // Width enforcer: invisible rectangle keeps the panel wide even when the
     // track list is empty.
@@ -181,7 +187,17 @@ export class TrackListPanel extends Panel {
 
     const addButton = createTrackLabButton(makePlusIcon(), {
       enabledProperty: addButtonEnabledProperty,
-      listener: () => tracking.addTrack(),
+      listener: () => {
+        const previousCount = tracking.tracksProperty.value.length;
+        tracking.addTrack();
+        const tracks = tracking.tracksProperty.value;
+        const added = tracks.length > previousCount ? tracks.at(-1) : undefined;
+        if (added) {
+          addButton.addAccessibleContextResponse(
+            StringUtils.fillIn(responses.trackAddedPatternStringProperty.value, { symbol: added.symbol }),
+          );
+        }
+      },
       accessibleName: trackListStrings.addTrackStringProperty,
     });
 
@@ -236,7 +252,12 @@ export class TrackListPanel extends Panel {
           child.disposeSubtree();
         }
       }
-      trackListVBox.children = tracks.map((track) => new TrackRowNode(track, tracking));
+      const announceTrackRemoved = (symbol: string): void => {
+        this.addAccessibleContextResponse(
+          StringUtils.fillIn(responses.trackRemovedPatternStringProperty.value, { symbol }),
+        );
+      };
+      trackListVBox.children = tracks.map((track) => new TrackRowNode(track, tracking, announceTrackRemoved));
     };
     tracking.tracksProperty.link(tracksListener);
 

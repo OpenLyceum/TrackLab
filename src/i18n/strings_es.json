@@ -234,6 +234,15 @@
     "calibrationUnit": "Unidad de longitud de calibración",
     "videoSource": "Fuente de video",
     "graphXAxis": "Eje horizontal de la gráfica",
-    "graphYAxis": "Eje vertical de la gráfica"
+    "graphYAxis": "Eje vertical de la gráfica",
+    "responses": {
+      "axesShown": "Ejes de coordenadas mostrados.",
+      "axesHidden": "Ejes de coordenadas ocultos.",
+      "calibrationShown": "Herramienta de calibración mostrada.",
+      "calibrationHidden": "Herramienta de calibración oculta.",
+      "trackAddedPattern": "Pista {{symbol}} añadida.",
+      "trackRemovedPattern": "Pista {{symbol}} eliminada.",
+      "pointRecordedPattern": "Punto registrado para la pista {{symbol}} en el fotograma {{frame}}."
+    }
   }
 }

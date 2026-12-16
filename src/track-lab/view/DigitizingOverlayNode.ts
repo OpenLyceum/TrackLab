@@ -8,8 +8,10 @@
 import type { TReadOnlyProperty } from "scenerystack/axon";
 import { Bounds2, type Dimension2, type Transform3, Vector2 } from "scenerystack/dot";
 import { Shape } from "scenerystack/kite";
+import { StringUtils } from "scenerystack/phetcommon";
 import { CanvasNode, FireListener, KeyboardListener, Node, Path, Rectangle } from "scenerystack/scenery";
 import { Tandem } from "scenerystack/tandem";
+import { Utterance } from "scenerystack/utterance-queue";
 import { StringManager } from "../../i18n/StringManager.js";
 import TrackLabColors, { getTrackColor } from "../../TrackLabColors.js";
 import { VIDEO_HEIGHT, VIDEO_WIDTH } from "../../TrackLabConstants.js";
@@ -436,6 +438,9 @@ export class DigitizingOverlayNode extends Node {
     };
     magnifyVideoProperty.link(magnifyListener);
 
+    const pointRecordedUtterance = new Utterance();
+    const responses = StringManager.getInstance().getA11yStrings().responses;
+
     digitizingOverlay.addInputListener(
       new FireListener({
         fire: (event) => {
@@ -454,8 +459,14 @@ export class DigitizingOverlayNode extends Node {
 
           const rawLocalPt = digitizingOverlay.globalToLocalPoint(event.pointer.point);
           const localPt = event.pointer.type === "touch" ? rawLocalPt.plusXY(0, -TOUCH_CURSOR_OFFSET_Y) : rawLocalPt;
+          const frame = playback.currentFrameProperty.value;
 
           options.recordPoint(activeId, localPt);
+          pointRecordedUtterance.alert = StringUtils.fillIn(responses.pointRecordedPatternStringProperty.value, {
+            symbol: track.symbol,
+            frame: String(frame),
+          });
+          digitizingOverlay.addAccessibleContextResponse(pointRecordedUtterance);
           onPointAdded();
         },
         tandem: Tandem.OPT_OUT,

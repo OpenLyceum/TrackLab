@@ -234,6 +234,15 @@
     "calibrationUnit": "Calibration length unit",
     "videoSource": "Video source",
     "graphXAxis": "Graph horizontal axis",
-    "graphYAxis": "Graph vertical axis"
+    "graphYAxis": "Graph vertical axis",
+    "responses": {
+      "axesShown": "Coordinate axes shown.",
+      "axesHidden": "Coordinate axes hidden.",
+      "calibrationShown": "Calibration tool shown.",
+      "calibrationHidden": "Calibration tool hidden.",
+      "trackAddedPattern": "Added track {{symbol}}.",
+      "trackRemovedPattern": "Removed track {{symbol}}.",
+      "pointRecordedPattern": "Point recorded for track {{symbol}} at frame {{frame}}."
+    }
   }
 }

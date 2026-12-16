@@ -5,6 +5,7 @@
  * (coordinate system, calibration, auto-tracker, digitizing).
  */
 
+import type { BooleanProperty, TReadOnlyProperty } from "scenerystack/axon";
 import { type Node, VBox } from "scenerystack/scenery";
 import { Checkbox, Panel } from "scenerystack/sun";
 import { StringManager } from "../../i18n/StringManager.js";
@@ -22,11 +23,25 @@ import type { OverlayToolsModel } from "../model/OverlayToolsModel.js";
 
 // ── Helper ────────────────────────────────────────────────────────────────
 
-function makeRow(icon: Node, property: import("scenerystack/axon").BooleanProperty, accessibleName: string): Checkbox {
+function makeRow(
+  icon: Node,
+  property: BooleanProperty,
+  accessibleName: TReadOnlyProperty<string>,
+  responses?: {
+    checked: TReadOnlyProperty<string>;
+    unchecked: TReadOnlyProperty<string>;
+  },
+): Checkbox {
   const checkbox = new Checkbox(property, icon, {
     checkboxColor: TrackLabColors.checkboxColorProperty,
     checkboxColorBackground: TrackLabColors.checkboxColorBackgroundProperty,
     accessibleName,
+    ...(responses
+      ? {
+          accessibleContextResponseChecked: responses.checked,
+          accessibleContextResponseUnchecked: responses.unchecked,
+        }
+      : {}),
   });
   checkbox.addInputListener({ down: () => checkbox.focus() });
   return checkbox;
@@ -46,11 +61,12 @@ export class ControlPanel extends Panel {
    */
   public constructor(overlayTools: OverlayToolsModel, trackLabPreferences: TrackLabPreferencesModel) {
     const a11yStrings = StringManager.getInstance().getA11y();
+    const responses = StringManager.getInstance().getA11yStrings().responses;
 
     const autoTrackingCheckbox = makeRow(
       makeTrackingIcon(),
       overlayTools.autoTrackingProperty,
-      a11yStrings.toggleAutoTrackingStringProperty.value,
+      a11yStrings.toggleAutoTrackingStringProperty,
     );
     // The auto-tracking checkbox is only visible if the preference allows it.
     // When the preference is disabled, the checkbox is completely hidden from the panel.
@@ -58,13 +74,20 @@ export class ControlPanel extends Panel {
 
     const rows = new VBox({
       children: [
-        makeRow(makeAxesIcon(), overlayTools.axesVisibleProperty, a11yStrings.toggleAxesStringProperty.value),
+        makeRow(makeAxesIcon(), overlayTools.axesVisibleProperty, a11yStrings.toggleAxesStringProperty, {
+          checked: responses.axesShownStringProperty,
+          unchecked: responses.axesHiddenStringProperty,
+        }),
         makeRow(
           makeCalibrationIcon(),
           overlayTools.calibrationVisibleProperty,
-          a11yStrings.toggleCalibrationStringProperty.value,
+          a11yStrings.toggleCalibrationStringProperty,
+          {
+            checked: responses.calibrationShownStringProperty,
+            unchecked: responses.calibrationHiddenStringProperty,
+          },
         ),
-        makeRow(makeMagnifyIcon(), overlayTools.magnifyVideoProperty, a11yStrings.toggleMagnifierStringProperty.value),
+        makeRow(makeMagnifyIcon(), overlayTools.magnifyVideoProperty, a11yStrings.toggleMagnifierStringProperty),
         autoTrackingCheckbox,
       ],
       spacing: CONTROL_PANEL_ROWS_SPACING,
