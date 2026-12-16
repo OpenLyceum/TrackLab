@@ -173,9 +173,7 @@ export class GraphDataManager {
     const xRange = new Range(this.xMin - xPadding, this.xMax + xPadding);
     const yRange = new Range(this.yMin - yPadding, this.yMax + yPadding);
 
-    this.chartTransform.setModelXRange(xRange);
-    this.chartTransform.setModelYRange(yRange);
-    this.updateTickSpacing(xRange, yRange);
+    this.applyRanges(xRange, yRange);
   }
 
   /**
@@ -256,9 +254,7 @@ export class GraphDataManager {
     this.linePlot?.setDataSet([]);
 
     const defaultRange = new Range(-10, 10);
-    this.chartTransform.setModelXRange(defaultRange);
-    this.chartTransform.setModelYRange(defaultRange);
-    this.updateTickSpacing(defaultRange, defaultRange);
+    this.applyRanges(defaultRange, defaultRange);
 
     this.isManuallyZoomed = false;
   }
@@ -271,19 +267,35 @@ export class GraphDataManager {
     this.applyAxisRangesFromExtremes();
   }
 
-  /**
-   * Update tick spacing based on the range
-   */
-  public updateTickSpacing(xRange: Range, yRange: Range): void {
+  // Bamboo redraws synchronously on each change. Coarsen ticks before expanding
+  // an axis, and shrink the range before applying finer ticks. Otherwise resetting
+  // a deeply zoomed chart can create millions of labels during the transition.
+  private applyRanges(xRange: Range, yRange: Range): void {
+    const transform = this.chartTransform;
+    const expandX = xRange.getLength() > transform.modelXRange.getLength();
+    const expandY = yRange.getLength() > transform.modelYRange.getLength();
+    if (!expandX) {
+      transform.setModelXRange(xRange);
+    }
+    if (!expandY) {
+      transform.setModelYRange(yRange);
+    }
+
     const xSpacing = GraphDataManager.calculateTickSpacing(xRange.getLength());
     const ySpacing = GraphDataManager.calculateTickSpacing(yRange.getLength());
-
     this.verticalGridLineSet.setSpacing(ySpacing);
     this.horizontalGridLineSet.setSpacing(xSpacing);
     this.xTickMarkSet.setSpacing(xSpacing);
     this.yTickMarkSet.setSpacing(ySpacing);
     this.xTickLabelSet.setSpacing(xSpacing);
     this.yTickLabelSet.setSpacing(ySpacing);
+
+    if (expandX) {
+      transform.setModelXRange(xRange);
+    }
+    if (expandY) {
+      transform.setModelYRange(yRange);
+    }
   }
 
   /**
@@ -342,9 +354,7 @@ export class GraphDataManager {
    */
   public setRange(xRange: Range, yRange: Range): void {
     this.isManuallyZoomed = true;
-    this.chartTransform.setModelXRange(xRange);
-    this.chartTransform.setModelYRange(yRange);
-    this.updateTickSpacing(xRange, yRange);
+    this.applyRanges(xRange, yRange);
   }
 
   /**
