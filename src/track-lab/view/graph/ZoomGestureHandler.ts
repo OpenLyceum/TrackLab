@@ -9,8 +9,8 @@
 import type { ChartRectangle, ChartTransform } from "scenerystack/bamboo";
 import { Range, Vector2 } from "scenerystack/dot";
 import type { Pointer } from "scenerystack/scenery";
-import { GRAPH_MIN_PINCH_DISTANCE, GRAPH_ZOOM_FACTOR } from "../../TrackLabConstants.js";
-import TrackLabNamespace from "../../TrackLabNamespace.js";
+import { GRAPH_MIN_PINCH_DISTANCE, GRAPH_ZOOM_FACTOR } from "../../../TrackLabConstants.js";
+import TrackLabNamespace from "../../../TrackLabNamespace.js";
 import type { GraphDataManager } from "./GraphDataManager.js";
 import type { ChartConfig, GraphDimensions } from "./GraphTypes.js";
 

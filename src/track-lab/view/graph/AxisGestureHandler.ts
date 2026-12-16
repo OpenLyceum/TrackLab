@@ -22,8 +22,8 @@ import {
   GRAPH_PAN_SHIFT_DRAG_SPEED,
   GRAPH_ZOOM_FACTOR,
   OVERLAY_DRAG_SPEED,
-} from "../../TrackLabConstants.js";
-import TrackLabNamespace from "../../TrackLabNamespace.js";
+} from "../../../TrackLabConstants.js";
+import TrackLabNamespace from "../../../TrackLabNamespace.js";
 import type { GraphDataManager } from "./GraphDataManager.js";
 import type { ChartConfig, GraphDimensions } from "./GraphTypes.js";
 

@@ -27,7 +27,7 @@ src/track-lab/view/
   ├─ KinematicsGraphNode / DataTableNode / ControlPanel / …
   └─ TrackLabScreenSummaryContent.ts, TrackLabKeyboardHelpContent.ts
 
-src/track-lab/graph/
+src/track-lab/view/graph/
   ├─ ConfigurableGraph.ts       draggable/resizable plot shell
   ├─ GraphDataManager.ts / GraphRenderer.ts / PlottableProperty.ts
   └─ *GestureHandler.ts          pan, zoom, resize, axis drag
@@ -113,7 +113,7 @@ Requires Node ≥ 26 (`engines.node: ">=26"`).
 - `npm test` (Vitest with `--expose-gc`):
   - Model & graph unit tests under `tests/track-lab/model/` (`KinematicsComputer.test.ts`,
     `ModelViewTransformFactory.test.ts`, `TrackExporter.test.ts`, `TrackRetiming.test.ts`,
-    `TrackingModel.test.ts`, `VideoPlaybackModel.test.ts`) and `tests/track-lab/graph/GraphDataManager.test.ts`
+    `TrackingModel.test.ts`, `VideoPlaybackModel.test.ts`) and `tests/track-lab/view/graph/GraphDataManager.test.ts`
   - View, webcam & tracker tests: `tests/track-lab/view/AutoTrackerNode.test.ts`,
     `tests/track-lab/view/WebcamPanel.test.ts`, `tests/tracking/OpenCVTracker.test.ts`,
     `tests/webcam.test.ts`

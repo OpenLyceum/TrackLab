@@ -7,8 +7,8 @@
 import type { ChartRectangle, ChartTransform } from "scenerystack/bamboo";
 import { Range, type Vector2 } from "scenerystack/dot";
 import { RichDragListener } from "scenerystack/scenery";
-import { GRAPH_PAN_SHIFT_DRAG_SPEED, OVERLAY_DRAG_SPEED } from "../../TrackLabConstants.js";
-import TrackLabNamespace from "../../TrackLabNamespace.js";
+import { GRAPH_PAN_SHIFT_DRAG_SPEED, OVERLAY_DRAG_SPEED } from "../../../TrackLabConstants.js";
+import TrackLabNamespace from "../../../TrackLabNamespace.js";
 import type { GraphDataManager } from "./GraphDataManager.js";
 import type { ChartConfig } from "./GraphTypes.js";
 

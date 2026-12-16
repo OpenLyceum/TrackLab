@@ -17,7 +17,7 @@ export type { ChartConfig, GraphDimensions } from "./GraphTypes.js";
 import type { BooleanProperty, TReadOnlyProperty } from "scenerystack/axon";
 import type { TickLabelSet } from "scenerystack/bamboo";
 import type { Node, Rectangle } from "scenerystack/scenery";
-import TrackLabNamespace from "../../TrackLabNamespace.js";
+import TrackLabNamespace from "../../../TrackLabNamespace.js";
 import { AxisGestureHandler } from "./AxisGestureHandler.js";
 import { HeaderDragHandler } from "./HeaderDragHandler.js";
 import { PanGestureHandler } from "./PanGestureHandler.js";

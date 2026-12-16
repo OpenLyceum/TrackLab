@@ -8,9 +8,9 @@ import { DerivedProperty, type Property, type ReadOnlyProperty, type TReadOnlyPr
 import { HBox, type Node, Rectangle, Text } from "scenerystack/scenery";
 import { PhetFont } from "scenerystack/scenery-phet";
 import { ComboBox } from "scenerystack/sun";
-import { StringManager } from "../../i18n/StringManager.js";
-import TrackLabColors from "../../TrackLabColors.js";
-import TrackLabNamespace from "../../TrackLabNamespace.js";
+import { StringManager } from "../../../i18n/StringManager.js";
+import TrackLabColors from "../../../TrackLabColors.js";
+import TrackLabNamespace from "../../../TrackLabNamespace.js";
 import type { PlottableProperty } from "./PlottableProperty.js";
 
 // Font sizes

@@ -20,7 +20,7 @@
  */
 
 import type { TReadOnlyProperty } from "scenerystack/axon";
-import type { OverlayToolsModel } from "../model/OverlayToolsModel.js";
+import type { OverlayToolsModel } from "../../model/OverlayToolsModel.js";
 import type { PlottableProperty } from "./PlottableProperty.js";
 
 function createPlottableProperty(
