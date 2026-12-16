@@ -9,8 +9,8 @@ import type { BooleanProperty } from "scenerystack/axon";
 import { Vector2 } from "scenerystack/dot";
 import { type Node, type Rectangle, RichDragListener } from "scenerystack/scenery";
 import { Tandem } from "scenerystack/tandem";
-import { OVERLAY_DRAG_SPEED, OVERLAY_SHIFT_DRAG_SPEED } from "../../TrackLabConstants.js";
-import TrackLabNamespace from "../../TrackLabNamespace.js";
+import { OVERLAY_DRAG_SPEED, OVERLAY_SHIFT_DRAG_SPEED } from "../../../TrackLabConstants.js";
+import TrackLabNamespace from "../../../TrackLabNamespace.js";
 
 export interface HeaderDragElements {
   headerBar: Rectangle;

@@ -79,7 +79,7 @@ Actual specs:
 - `tests/track-lab/model/ModelViewTransformFactory.test.ts` — includes the retransform round-trip (points stay pinned to the same video pixel)
 - `tests/track-lab/model/TrackExporter.test.ts`
 - `tests/track-lab/model/VideoPlaybackModel.test.ts`
-- `tests/track-lab/graph/GraphDataManager.test.ts` — tick spacing stays on the 1-2-5 sequence
+- `tests/track-lab/view/graph/GraphDataManager.test.ts` — tick spacing stays on the 1-2-5 sequence
 - `tests/memory-leak.test.ts` — WeakRef dispose regression, plus listener-count regressions for `PlaybackControlsNode` (an HSlider that is rebuilt but never inserted must still be disposed, or it retains listeners on `currentTimeProperty`)
 
 Run `npm test`. CI runs the suite when a `test` script is present.

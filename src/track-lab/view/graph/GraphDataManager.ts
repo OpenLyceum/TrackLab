@@ -5,7 +5,7 @@
 
 import type { ChartTransform, GridLineSet, LinePlot, TickLabelSet, TickMarkSet } from "scenerystack/bamboo";
 import { Range, roundSymmetric, Vector2 } from "scenerystack/dot";
-import TrackLabNamespace from "../../TrackLabNamespace.js";
+import TrackLabNamespace from "../../../TrackLabNamespace.js";
 
 /**
  * Configuration for grid lines, tick marks, and tick labels

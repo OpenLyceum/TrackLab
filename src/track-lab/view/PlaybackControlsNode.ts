@@ -20,9 +20,9 @@ const a11yStrings = StringManager.getInstance().getA11y();
 
 import { makeEraserIcon, makeRestoreIcon } from "../../TrackLabIcons.js";
 import TrackLabNamespace from "../../TrackLabNamespace.js";
-import { GraphDataManager } from "../graph/GraphDataManager.js";
 import type { TrackingModel } from "../model/TrackingModel.js";
 import type { VideoPlaybackModel } from "../model/VideoPlaybackModel.js";
+import { GraphDataManager } from "./graph/GraphDataManager.js";
 
 const LABEL_FONT = new PhetFont(14);
 const CONTROLS_SPACING = 16; // gap between info display, time control, and scrubber

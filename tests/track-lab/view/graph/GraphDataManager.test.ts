@@ -2,7 +2,7 @@ import { ChartTransform, GridLineSet, TickLabelSet, TickMarkSet } from "scenerys
 import { Range } from "scenerystack/dot";
 import { Orientation } from "scenerystack/phet-core";
 import { describe, expect, it, vi } from "vitest";
-import { GraphDataManager } from "../../../src/track-lab/graph/GraphDataManager.js";
+import { GraphDataManager } from "../../../../src/track-lab/view/graph/GraphDataManager.js";
 
 /** True for values of the form (1|2|5) x 10^k, the "nice number" sequence. */
 function isNiceNumber(value: number): boolean {

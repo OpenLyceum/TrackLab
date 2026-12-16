@@ -3,7 +3,7 @@
  *
  * ## Subsystem overview
  *
- * The graph subsystem lives in `src/track-lab/graph/` and consists of seven files:
+ * The graph subsystem lives in `src/track-lab/view/graph/` and consists of seven files:
  *
  * | File | Role |
  * |------|------|
@@ -57,9 +57,9 @@ import { BooleanProperty, Property, type TReadOnlyProperty } from "scenerystack/
 import { ChartTransform, LinePlot } from "scenerystack/bamboo";
 import { Range } from "scenerystack/dot";
 import { Node } from "scenerystack/scenery";
-import { StringManager } from "../../i18n/StringManager.js";
-import TrackLabNamespace from "../../TrackLabNamespace.js";
-import type { KinematicPoint } from "../model/Track.js";
+import { StringManager } from "../../../i18n/StringManager.js";
+import TrackLabNamespace from "../../../TrackLabNamespace.js";
+import type { KinematicPoint } from "../../model/Track.js";
 import { GraphControlsPanel } from "./GraphControlsPanel.js";
 import { GraphDataManager } from "./GraphDataManager.js";
 import { GraphInteractionHandler } from "./GraphInteractionHandler.js";

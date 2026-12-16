@@ -5,7 +5,7 @@
  */
 
 import type { TReadOnlyProperty } from "scenerystack/axon";
-import type { KinematicPoint } from "../model/Track.js";
+import type { KinematicPoint } from "../../model/Track.js";
 
 export type PlottableProperty = {
   /** Field read from each track point. */

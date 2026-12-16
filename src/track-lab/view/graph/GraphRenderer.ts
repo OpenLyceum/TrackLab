@@ -21,9 +21,9 @@ import { Shape } from "scenerystack/kite";
 import { Orientation } from "scenerystack/phet-core";
 import { FireListener, HBox, Node, Rectangle, Text } from "scenerystack/scenery";
 import { PhetFont } from "scenerystack/scenery-phet";
-import { StringManager } from "../../i18n/StringManager.js";
-import TrackLabColors from "../../TrackLabColors.js";
-import TrackLabNamespace from "../../TrackLabNamespace.js";
+import { StringManager } from "../../../i18n/StringManager.js";
+import TrackLabColors from "../../../TrackLabColors.js";
+import TrackLabNamespace from "../../../TrackLabNamespace.js";
 import { GraphDataManager, type GridVisualizationConfig } from "./GraphDataManager.js";
 import type { PlottableProperty } from "./PlottableProperty.js";
 

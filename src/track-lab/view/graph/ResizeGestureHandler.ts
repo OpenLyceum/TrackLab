@@ -12,7 +12,7 @@ import type { BooleanProperty, TReadOnlyProperty } from "scenerystack/axon";
 import type { Vector2 } from "scenerystack/dot";
 import { type Node, Rectangle, RichDragListener } from "scenerystack/scenery";
 import { Tandem } from "scenerystack/tandem";
-import TrackLabColors from "../../TrackLabColors.js";
+import TrackLabColors from "../../../TrackLabColors.js";
 import {
   OVERLAY_DRAG_SPEED,
   OVERLAY_SHIFT_DRAG_SPEED,
@@ -22,8 +22,8 @@ import {
   RESIZE_HANDLE_OFFSET,
   RESIZE_HANDLE_SIZE,
   RESIZE_HANDLE_TOUCH_DILATION,
-} from "../../TrackLabConstants.js";
-import TrackLabNamespace from "../../TrackLabNamespace.js";
+} from "../../../TrackLabConstants.js";
+import TrackLabNamespace from "../../../TrackLabNamespace.js";
 import type { GraphDimensions } from "./GraphTypes.js";
 
 // Minimum graph dimensions enforced while resizing (px).
