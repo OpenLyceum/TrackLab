@@ -33,6 +33,8 @@ onReadyToLaunch(() => {
 
   const screens = [
     new TrackLabScreen({
+      // The screen name Property updates automatically when the locale changes
+      name: stringManager.getScreenNames().simStringProperty,
       tandem: Tandem.ROOT.createTandem("simScreen"),
       backgroundColorProperty: TrackLabColors.backgroundColorProperty,
       trackLabPreferences,
