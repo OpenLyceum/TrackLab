@@ -10,7 +10,9 @@
 import { BooleanProperty, NumberProperty, Property, type TReadOnlyProperty } from "scenerystack/axon";
 import { Color, globalHotkeyRegistry, KeyboardDragDirectionToKeyStringPropertiesMap, Node } from "scenerystack/scenery";
 import { describe, expect, it, vi } from "vitest";
+import { OpenCVTracker } from "../src/common/tracking/OpenCVTracker.js";
 import { StringManager } from "../src/i18n/StringManager.js";
+import { TrackLabPreferencesModel } from "../src/preferences/TrackLabPreferencesModel.js";
 import TrackLabColors from "../src/TrackLabColors.js";
 import { OverlayToolsModel } from "../src/track-lab/model/OverlayToolsModel.js";
 import type { KinematicPoint } from "../src/track-lab/model/Track.js";
@@ -19,12 +21,14 @@ import { TrackLabModel } from "../src/track-lab/model/TrackLabModel.js";
 import { VideoPlaybackModel } from "../src/track-lab/model/VideoPlaybackModel.js";
 import { AngleToolNode } from "../src/track-lab/view/AngleToolNode.js";
 import { AutoTrackerNode } from "../src/track-lab/view/AutoTrackerNode.js";
+import { CalibrationToolNode } from "../src/track-lab/view/CalibrationToolNode.js";
 import { CoordinateSystemNode } from "../src/track-lab/view/CoordinateSystemNode.js";
 import { DataTableNode } from "../src/track-lab/view/DataTableNode.js";
 import { DigitizingOverlayNode } from "../src/track-lab/view/DigitizingOverlayNode.js";
 import { ConfigurableGraph } from "../src/track-lab/view/graph/ConfigurableGraph.js";
 import { GraphControlsPanel } from "../src/track-lab/view/graph/GraphControlsPanel.js";
 import type { PlottableProperty } from "../src/track-lab/view/graph/PlottableProperty.js";
+import { KinematicsGraphNode } from "../src/track-lab/view/KinematicsGraphNode.js";
 import { MeasuringTapeNode } from "../src/track-lab/view/MeasuringTapeNode.js";
 import { PlaybackControlsNode } from "../src/track-lab/view/PlaybackControlsNode.js";
 import { TrackListPanel } from "../src/track-lab/view/TrackListPanel.js";
@@ -156,6 +160,36 @@ const sharedPlayback = new VideoPlaybackModel();
 const sharedTracking = new TrackingModel();
 const sharedVideoElement = document.createElement("video");
 const videoLoadedProperty = new BooleanProperty(true);
+const graphPreferences = new TrackLabPreferencesModel();
+const graphListParent = new Node();
+const calibrationListParent = new Node();
+
+// A running browser worker stays alive on its own. Keeping every stub worker
+// reachable models that, so a tracker whose handlers stay attached is retained.
+const liveWorkers: LiveWorker[] = [];
+class LiveWorker {
+  public onmessage: ((event: MessageEvent) => void) | null = null;
+  public onerror: ((event: ErrorEvent) => void) | null = null;
+  public constructor() {
+    liveWorkers.push(this);
+  }
+  public postMessage(): void {
+    /* no-op */
+  }
+  public terminate(): void {
+    /* no-op */
+  }
+}
+
+function createTrackerWithLiveWorker(): OpenCVTracker {
+  const originalWorker = globalThis.Worker;
+  globalThis.Worker = LiveWorker as unknown as typeof Worker;
+  try {
+    return new OpenCVTracker(64, 48);
+  } finally {
+    globalThis.Worker = originalWorker;
+  }
+}
 
 // The video-panel components are built as VideoPlayerNode and TrackLabScreenView build them,
 // against a TrackLabModel, a video element and string Properties that all outlive them.
@@ -301,6 +335,33 @@ describeDisposalLeaks([
       return new TrackListPanel(sharedTracking, videoLoadedProperty);
     },
     keepAlive: () => [videoLoadedProperty, sharedTracking],
+  },
+  // memory-leak-covers: GraphInteractionHandler (built and disposed by ConfigurableGraph)
+  // memory-leak-covers: AxisGestureHandler (built and disposed by GraphInteractionHandler)
+  // memory-leak-covers: HeaderDragHandler (built and disposed by GraphInteractionHandler)
+  // memory-leak-covers: PanGestureHandler (built and disposed by GraphInteractionHandler)
+  // memory-leak-covers: ResizeGestureHandler (built and disposed by GraphInteractionHandler)
+  {
+    name: "KinematicsGraphNode",
+    create: () =>
+      new KinematicsGraphNode(sharedTracking, overlayTools, videoLoadedProperty, graphListParent, graphPreferences),
+    keepAlive: () => [sharedTracking, overlayTools, videoLoadedProperty, graphListParent, graphPreferences],
+  },
+  {
+    name: "CalibrationToolNode",
+    create: () =>
+      new CalibrationToolNode(
+        videoLoadedProperty,
+        calibrationListParent,
+        overlayTools,
+        sharedTracking.activeTrackIdProperty,
+      ),
+    keepAlive: () => [videoLoadedProperty, calibrationListParent, overlayTools, sharedTracking],
+  },
+  {
+    name: "OpenCVTracker",
+    create: createTrackerWithLiveWorker,
+    keepAlive: () => [liveWorkers],
   },
 ]);
 

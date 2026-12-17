@@ -353,7 +353,7 @@ export class TrackingModel {
   /** Reset tracking state. Cancels any in-flight operation and clears the template. */
   public resetTracker(): void {
     this.initVersion++;
-    this.tracker.dispose();
+    this.tracker.reset();
   }
 
   /**
@@ -384,7 +384,7 @@ export class TrackingModel {
     }
     if (this.initVersion !== captured) {
       // A newer drag started while the worker was initialising; discard.
-      this.tracker.dispose();
+      this.tracker.reset();
       return false;
     }
     return true;
@@ -405,7 +405,7 @@ export class TrackingModel {
     this.lastDeletedPointProperty.value = null;
     this.nextSymbolCode = TRACK_SYMBOL_FIRST_CODE;
     this.initVersion++;
-    this.tracker.dispose();
+    this.tracker.reset();
   }
 }
 

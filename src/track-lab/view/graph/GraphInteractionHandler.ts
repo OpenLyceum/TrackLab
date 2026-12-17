@@ -119,6 +119,16 @@ export class GraphInteractionHandler {
     this.headerDragHandler.initialize();
   }
 
+  /**
+   * Dispose every gesture handler's drag listeners. Call when the graph is disposed.
+   */
+  public dispose(): void {
+    this.panHandler.dispose();
+    this.axisHandler.dispose();
+    this.headerDragHandler.dispose();
+    this.resizeHandler.dispose();
+  }
+
   // ── Resize handle management ───────────────────────────────────────────────
 
   /**

@@ -292,9 +292,10 @@ export class OpenCVTracker {
 
   /**
    * Reset tracking state.  Sends a dispose message to the worker (fire-and-forget)
-   * and rejects any in-flight request so callers don't hang.
+   * and rejects any in-flight request so callers don't hang.  The tracker stays
+   * usable: the next initFromVideo() captures a new template.
    */
-  public dispose(): void {
+  public reset(): void {
     this.worker.postMessage({ type: "dispose", id: -1 });
     this.workerReady = false;
     this.lastMatchCenter = null;
@@ -304,6 +305,18 @@ export class OpenCVTracker {
       this.pendingReject = null;
       this.pendingId = -1;
     }
+  }
+
+  /**
+   * Release the tracker for good: reset, then detach and terminate the worker.
+   * A running worker stays alive on its own, and its handlers would keep this
+   * tracker reachable.
+   */
+  public dispose(): void {
+    this.reset();
+    this.worker.onmessage = null;
+    this.worker.onerror = null;
+    this.worker.terminate();
   }
 }
 

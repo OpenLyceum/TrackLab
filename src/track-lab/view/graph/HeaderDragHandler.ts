@@ -20,6 +20,7 @@ export interface HeaderDragElements {
 }
 
 export class HeaderDragHandler {
+  private readonly dragListeners: RichDragListener[] = [];
   private readonly headerBar: Rectangle;
   private readonly dragTargetNode: Node;
   private readonly isDraggingProperty: BooleanProperty;
@@ -45,47 +46,66 @@ export class HeaderDragHandler {
     let dragStartPointerPoint: Vector2 | null = null;
 
     this.headerBar.addInputListener(
-      new RichDragListener({
-        dragListenerOptions: {
-          start: (event) => {
-            this.headerBar.focus();
-            dragStartPosition = new Vector2(this.dragTargetNode.x, this.dragTargetNode.y);
-            dragStartPointerPoint = event.pointer.point.copy();
-            this.isDraggingProperty.value = true;
-          },
+      this.trackDragListener(
+        new RichDragListener({
+          dragListenerOptions: {
+            start: (event) => {
+              this.headerBar.focus();
+              dragStartPosition = new Vector2(this.dragTargetNode.x, this.dragTargetNode.y);
+              dragStartPointerPoint = event.pointer.point.copy();
+              this.isDraggingProperty.value = true;
+            },
 
-          drag: (event) => {
-            if (!(dragStartPosition && dragStartPointerPoint)) {
-              return;
-            }
-            const delta = event.pointer.point.minus(dragStartPointerPoint);
-            this.dragTargetNode.x = dragStartPosition.x + delta.x;
-            this.dragTargetNode.y = dragStartPosition.y + delta.y;
-          },
+            drag: (event) => {
+              if (!(dragStartPosition && dragStartPointerPoint)) {
+                return;
+              }
+              const delta = event.pointer.point.minus(dragStartPointerPoint);
+              this.dragTargetNode.x = dragStartPosition.x + delta.x;
+              this.dragTargetNode.y = dragStartPosition.y + delta.y;
+            },
 
-          end: () => {
-            dragStartPosition = null;
-            dragStartPointerPoint = null;
-            this.isDraggingProperty.value = false;
+            end: () => {
+              dragStartPosition = null;
+              dragStartPointerPoint = null;
+              this.isDraggingProperty.value = false;
+            },
           },
-        },
-        keyboardDragListenerOptions: {
-          dragSpeed: OVERLAY_DRAG_SPEED,
-          shiftDragSpeed: OVERLAY_SHIFT_DRAG_SPEED,
-          start: () => {
-            this.isDraggingProperty.value = true;
+          keyboardDragListenerOptions: {
+            dragSpeed: OVERLAY_DRAG_SPEED,
+            shiftDragSpeed: OVERLAY_SHIFT_DRAG_SPEED,
+            start: () => {
+              this.isDraggingProperty.value = true;
+            },
+            drag: (_event, listener) => {
+              this.dragTargetNode.x += listener.modelDelta.x;
+              this.dragTargetNode.y += listener.modelDelta.y;
+            },
+            end: () => {
+              this.isDraggingProperty.value = false;
+            },
           },
-          drag: (_event, listener) => {
-            this.dragTargetNode.x += listener.modelDelta.x;
-            this.dragTargetNode.y += listener.modelDelta.y;
-          },
-          end: () => {
-            this.isDraggingProperty.value = false;
-          },
-        },
-        tandem: Tandem.OPT_OUT,
-      }),
+          tandem: Tandem.OPT_OUT,
+        }),
+      ),
     );
+  }
+  /** Remember a drag listener so dispose() can release it; Node.dispose() does not. */
+  private trackDragListener(listener: RichDragListener): RichDragListener {
+    this.dragListeners.push(listener);
+    return listener;
+  }
+
+  /**
+   * Dispose the drag listeners this handler attached. RichDragListener links to
+   * the global keyboard-drag key-string properties, so an undisposed listener
+   * keeps its closures, and through them the graph, reachable.
+   */
+  public dispose(): void {
+    for (const listener of this.dragListeners) {
+      listener.dispose();
+    }
+    this.dragListeners.length = 0;
   }
 }
 

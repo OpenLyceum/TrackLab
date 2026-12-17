@@ -31,6 +31,7 @@ const MIN_WIDTH = 200;
 const MIN_HEIGHT = 150;
 
 export class ResizeGestureHandler {
+  private readonly dragListeners: RichDragListener[] = [];
   private readonly graphNode: Node;
   private readonly isResizingProperty: BooleanProperty;
   private readonly onResize: (width: number, height: number) => void;
@@ -193,82 +194,101 @@ export class ResizeGestureHandler {
     };
 
     handle.addInputListener(
-      new RichDragListener({
-        dragListenerOptions: {
-          start: (event) => {
-            handle.focus();
-            dragStartGraphBounds = {
-              width: this.graphWidth,
-              height: this.graphHeight,
-              x: this.graphNode.x,
-              y: this.graphNode.y,
-            };
-            dragStartPointerPoint = event.pointer.point.copy();
-            this.isResizingProperty.value = true;
-          },
-          drag: (event) => {
-            if (!(dragStartGraphBounds && dragStartPointerPoint)) {
-              return;
-            }
-            // Pointer drag: snapshot-based for accuracy (no drift).
-            const delta = event.pointer.point.minus(dragStartPointerPoint);
-            let newWidth = dragStartGraphBounds.width;
-            let newHeight = dragStartGraphBounds.height;
-            let deltaX = 0;
-            let deltaY = 0;
+      this.trackDragListener(
+        new RichDragListener({
+          dragListenerOptions: {
+            start: (event) => {
+              handle.focus();
+              dragStartGraphBounds = {
+                width: this.graphWidth,
+                height: this.graphHeight,
+                x: this.graphNode.x,
+                y: this.graphNode.y,
+              };
+              dragStartPointerPoint = event.pointer.point.copy();
+              this.isResizingProperty.value = true;
+            },
+            drag: (event) => {
+              if (!(dragStartGraphBounds && dragStartPointerPoint)) {
+                return;
+              }
+              // Pointer drag: snapshot-based for accuracy (no drift).
+              const delta = event.pointer.point.minus(dragStartPointerPoint);
+              let newWidth = dragStartGraphBounds.width;
+              let newHeight = dragStartGraphBounds.height;
+              let deltaX = 0;
+              let deltaY = 0;
 
-            switch (cornerIndex) {
-              case 0:
-                newWidth = Math.max(MIN_WIDTH, dragStartGraphBounds.width - delta.x);
-                newHeight = Math.max(MIN_HEIGHT, dragStartGraphBounds.height - delta.y);
-                deltaX = dragStartGraphBounds.width - newWidth;
-                deltaY = dragStartGraphBounds.height - newHeight;
-                break;
-              case 1:
-                newWidth = Math.max(MIN_WIDTH, dragStartGraphBounds.width + delta.x);
-                newHeight = Math.max(MIN_HEIGHT, dragStartGraphBounds.height - delta.y);
-                deltaY = dragStartGraphBounds.height - newHeight;
-                break;
-              case 2:
-                newWidth = Math.max(MIN_WIDTH, dragStartGraphBounds.width - delta.x);
-                newHeight = Math.max(MIN_HEIGHT, dragStartGraphBounds.height + delta.y);
-                deltaX = dragStartGraphBounds.width - newWidth;
-                break;
-              case 3:
-                newWidth = Math.max(MIN_WIDTH, dragStartGraphBounds.width + delta.x);
-                newHeight = Math.max(MIN_HEIGHT, dragStartGraphBounds.height + delta.y);
-                break;
-            }
+              switch (cornerIndex) {
+                case 0:
+                  newWidth = Math.max(MIN_WIDTH, dragStartGraphBounds.width - delta.x);
+                  newHeight = Math.max(MIN_HEIGHT, dragStartGraphBounds.height - delta.y);
+                  deltaX = dragStartGraphBounds.width - newWidth;
+                  deltaY = dragStartGraphBounds.height - newHeight;
+                  break;
+                case 1:
+                  newWidth = Math.max(MIN_WIDTH, dragStartGraphBounds.width + delta.x);
+                  newHeight = Math.max(MIN_HEIGHT, dragStartGraphBounds.height - delta.y);
+                  deltaY = dragStartGraphBounds.height - newHeight;
+                  break;
+                case 2:
+                  newWidth = Math.max(MIN_WIDTH, dragStartGraphBounds.width - delta.x);
+                  newHeight = Math.max(MIN_HEIGHT, dragStartGraphBounds.height + delta.y);
+                  deltaX = dragStartGraphBounds.width - newWidth;
+                  break;
+                case 3:
+                  newWidth = Math.max(MIN_WIDTH, dragStartGraphBounds.width + delta.x);
+                  newHeight = Math.max(MIN_HEIGHT, dragStartGraphBounds.height + delta.y);
+                  break;
+              }
 
-            this.onResize(newWidth, newHeight);
+              this.onResize(newWidth, newHeight);
 
-            if (deltaX !== 0 || deltaY !== 0) {
-              this.graphNode.x = dragStartGraphBounds.x + deltaX;
-              this.graphNode.y = dragStartGraphBounds.y + deltaY;
-            }
+              if (deltaX !== 0 || deltaY !== 0) {
+                this.graphNode.x = dragStartGraphBounds.x + deltaX;
+                this.graphNode.y = dragStartGraphBounds.y + deltaY;
+              }
+            },
+            end: () => {
+              dragStartGraphBounds = null;
+              dragStartPointerPoint = null;
+              this.isResizingProperty.value = false;
+            },
           },
-          end: () => {
-            dragStartGraphBounds = null;
-            dragStartPointerPoint = null;
-            this.isResizingProperty.value = false;
+          keyboardDragListenerOptions: {
+            dragSpeed: OVERLAY_DRAG_SPEED,
+            shiftDragSpeed: OVERLAY_SHIFT_DRAG_SPEED,
+            start: () => {
+              this.isResizingProperty.value = true;
+            },
+            drag: (_event, listener) => {
+              applyIncrementalResize(listener.modelDelta.x, listener.modelDelta.y);
+            },
+            end: () => {
+              this.isResizingProperty.value = false;
+            },
           },
-        },
-        keyboardDragListenerOptions: {
-          dragSpeed: OVERLAY_DRAG_SPEED,
-          shiftDragSpeed: OVERLAY_SHIFT_DRAG_SPEED,
-          start: () => {
-            this.isResizingProperty.value = true;
-          },
-          drag: (_event, listener) => {
-            applyIncrementalResize(listener.modelDelta.x, listener.modelDelta.y);
-          },
-          end: () => {
-            this.isResizingProperty.value = false;
-          },
-        },
-        tandem: Tandem.OPT_OUT,
-      }),
+          tandem: Tandem.OPT_OUT,
+        }),
+      ),
     );
+  }
+  /** Remember a drag listener so dispose() can release it; Node.dispose() does not. */
+  private trackDragListener(listener: RichDragListener): RichDragListener {
+    this.dragListeners.push(listener);
+    return listener;
+  }
+
+  /**
+   * Dispose the drag listeners this handler attached. RichDragListener links to
+   * the global keyboard-drag key-string properties, so an undisposed listener
+   * keeps its closures, and through them the graph, reachable.
+   */
+  public dispose(): void {
+    for (const listener of this.dragListeners) {
+      listener.dispose();
+    }
+    this.dragListeners.length = 0;
   }
 }
 

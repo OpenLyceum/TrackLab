@@ -13,6 +13,7 @@ import type { GraphDataManager } from "./GraphDataManager.js";
 import type { ChartConfig } from "./GraphTypes.js";
 
 export class PanGestureHandler {
+  private readonly dragListeners: RichDragListener[] = [];
   private readonly chartTransform: ChartTransform;
   private readonly chartRectangle: ChartRectangle;
   private readonly dataManager: GraphDataManager;
@@ -76,55 +77,74 @@ export class PanGestureHandler {
     this.chartRectangle.focusable = true;
     this.chartRectangle.tagName = "div";
     this.chartRectangle.addInputListener(
-      new RichDragListener({
-        dragListenerOptions: {
-          start: (event) => {
-            const viewPoint = this.chartRectangle.globalToLocalPoint(event.pointer.point);
-            dragStartModelPoint = this.chartTransform.viewToModelPosition(viewPoint);
-            dragStartXRange = this.chartTransform.modelXRange.copy();
-            dragStartYRange = this.chartTransform.modelYRange.copy();
-          },
-          drag: (event) => {
-            if (!(dragStartModelPoint && dragStartXRange && dragStartYRange)) {
-              return;
-            }
+      this.trackDragListener(
+        new RichDragListener({
+          dragListenerOptions: {
+            start: (event) => {
+              const viewPoint = this.chartRectangle.globalToLocalPoint(event.pointer.point);
+              dragStartModelPoint = this.chartTransform.viewToModelPosition(viewPoint);
+              dragStartXRange = this.chartTransform.modelXRange.copy();
+              dragStartYRange = this.chartTransform.modelYRange.copy();
+            },
+            drag: (event) => {
+              if (!(dragStartModelPoint && dragStartXRange && dragStartYRange)) {
+                return;
+              }
 
-            const viewPoint = this.chartRectangle.globalToLocalPoint(event.pointer.point);
-            const currentModelPoint = this.chartTransform.viewToModelPosition(viewPoint);
+              const viewPoint = this.chartRectangle.globalToLocalPoint(event.pointer.point);
+              const currentModelPoint = this.chartTransform.viewToModelPosition(viewPoint);
 
-            const deltaX = dragStartModelPoint.x - currentModelPoint.x;
-            const deltaY = dragStartModelPoint.y - currentModelPoint.y;
+              const deltaX = dragStartModelPoint.x - currentModelPoint.x;
+              const deltaY = dragStartModelPoint.y - currentModelPoint.y;
 
-            const newXRange = new Range(dragStartXRange.min + deltaX, dragStartXRange.max + deltaX);
-            const newYRange = new Range(dragStartYRange.min + deltaY, dragStartYRange.max + deltaY);
+              const newXRange = new Range(dragStartXRange.min + deltaX, dragStartXRange.max + deltaX);
+              const newYRange = new Range(dragStartYRange.min + deltaY, dragStartYRange.max + deltaY);
 
-            this.dataManager.setRange(newXRange, newYRange);
+              this.dataManager.setRange(newXRange, newYRange);
+            },
+            end: () => {
+              dragStartModelPoint = null;
+              dragStartXRange = null;
+              dragStartYRange = null;
+            },
           },
-          end: () => {
-            dragStartModelPoint = null;
-            dragStartXRange = null;
-            dragStartYRange = null;
+          keyboardDragListenerOptions: {
+            dragSpeed: OVERLAY_DRAG_SPEED,
+            shiftDragSpeed: GRAPH_PAN_SHIFT_DRAG_SPEED,
+            drag: (_event, listener) => {
+              const xRange = this.chartTransform.modelXRange;
+              const yRange = this.chartTransform.modelYRange;
+              const bounds = this.chartRectangle.localBounds;
+              const viewW = Math.max(1, bounds.width);
+              const viewH = Math.max(1, bounds.height);
+              const deltaX = (-listener.modelDelta.x * xRange.getLength()) / viewW;
+              const deltaY = (listener.modelDelta.y * yRange.getLength()) / viewH;
+              this.dataManager.setRange(
+                new Range(xRange.min + deltaX, xRange.max + deltaX),
+                new Range(yRange.min + deltaY, yRange.max + deltaY),
+              );
+            },
           },
-        },
-        keyboardDragListenerOptions: {
-          dragSpeed: OVERLAY_DRAG_SPEED,
-          shiftDragSpeed: GRAPH_PAN_SHIFT_DRAG_SPEED,
-          drag: (_event, listener) => {
-            const xRange = this.chartTransform.modelXRange;
-            const yRange = this.chartTransform.modelYRange;
-            const bounds = this.chartRectangle.localBounds;
-            const viewW = Math.max(1, bounds.width);
-            const viewH = Math.max(1, bounds.height);
-            const deltaX = (-listener.modelDelta.x * xRange.getLength()) / viewW;
-            const deltaY = (listener.modelDelta.y * yRange.getLength()) / viewH;
-            this.dataManager.setRange(
-              new Range(xRange.min + deltaX, xRange.max + deltaX),
-              new Range(yRange.min + deltaY, yRange.max + deltaY),
-            );
-          },
-        },
-      }),
+        }),
+      ),
     );
+  }
+  /** Remember a drag listener so dispose() can release it; Node.dispose() does not. */
+  private trackDragListener(listener: RichDragListener): RichDragListener {
+    this.dragListeners.push(listener);
+    return listener;
+  }
+
+  /**
+   * Dispose the drag listeners this handler attached. RichDragListener links to
+   * the global keyboard-drag key-string properties, so an undisposed listener
+   * keeps its closures, and through them the graph, reachable.
+   */
+  public dispose(): void {
+    for (const listener of this.dragListeners) {
+      listener.dispose();
+    }
+    this.dragListeners.length = 0;
   }
 }
 

@@ -130,15 +130,21 @@ export class CalibrationToolNode extends DigitizingAwareOverlayNode {
     this.addChild(endpoint2);
 
     // ── Keypad dialog ─────────────────────────────────────────────────────
-    const keypadDialog = new KeypadDialog({
-      keypadLayout: Keypad.PositiveDecimalLayout,
-      keypadOptions: {
-        accumulatorOptions: {
-          maxDigitsRightOfMantissa: MAX_KEYPAD_DECIMALS,
+    // Built on first use: a Dialog attaches to the running sim's bounds, and
+    // most sessions never open it.
+    let keypadDialog: KeypadDialog | null = null;
+    const getKeypadDialog = (): KeypadDialog => {
+      keypadDialog ??= new KeypadDialog({
+        keypadLayout: Keypad.PositiveDecimalLayout,
+        keypadOptions: {
+          accumulatorOptions: {
+            maxDigitsRightOfMantissa: MAX_KEYPAD_DECIMALS,
+          },
         },
-      },
-      tandem: Tandem.OPT_OUT,
-    });
+        tandem: Tandem.OPT_OUT,
+      });
+      return keypadDialog;
+    };
     // Pattern shown inside the dialog as "Range: {{min}} – {{max}} <unit>"
     const rangePatternProperty = new DerivedProperty(
       [overlayTools.calibUnitProperty],
@@ -160,7 +166,7 @@ export class CalibrationToolNode extends DigitizingAwareOverlayNode {
       yMargin: BUTTON_Y_MARGIN,
       textFill: TrackLabColors.textOnDarkProperty,
       listener: () => {
-        keypadDialog.beginEdit(
+        getKeypadDialog().beginEdit(
           (value: number) => {
             overlayTools.calibDistanceProperty.value = value;
           },
@@ -288,6 +294,7 @@ export class CalibrationToolNode extends DigitizingAwareOverlayNode {
       calibMultilink.dispose();
       rangePatternProperty.dispose();
       buttonLabelProperty.dispose();
+      keypadDialog?.dispose();
     };
   }
 

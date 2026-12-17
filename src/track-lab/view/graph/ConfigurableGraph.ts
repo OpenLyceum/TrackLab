@@ -275,7 +275,17 @@ export class ConfigurableGraph extends Node {
       this.graphVisibleProperty.unlink(graphVisibleListener);
       this.isDraggingProperty.unlink(isDraggingListener);
       this.isResizingProperty.unlink(isResizingListener);
+      this.interactionHandler.dispose();
       this.controlsPanel.dispose();
+      // The header bar, title panel and chart content hold buttons and labels
+      // tied to global a11y strings and colours; Node.dispose() leaves them
+      // linked, and their closures keep this graph reachable.
+      this.graphRenderer.contentNode.disposeSubtree();
+      this.headerBar.disposeSubtree();
+      this.titlePanel.disposeSubtree();
+      for (const handle of resizeHandles) {
+        handle.disposeSubtree();
+      }
       this.xPropertyProperty.dispose();
       this.yPropertyProperty.dispose();
       this.graphVisibleProperty.dispose();

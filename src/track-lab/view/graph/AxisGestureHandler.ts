@@ -36,6 +36,7 @@ export interface AxisInteractionRegions {
 }
 
 export class AxisGestureHandler {
+  private readonly dragListeners: RichDragListener[] = [];
   private readonly chartTransform: ChartTransform;
   private readonly chartRectangle: ChartRectangle;
   private readonly dataManager: GraphDataManager;
@@ -266,7 +267,7 @@ export class AxisGestureHandler {
       },
     });
 
-    region.addInputListener(dragListener);
+    region.addInputListener(this.trackDragListener(dragListener));
   }
 
   // ── Mouse wheel ────────────────────────────────────────────────────────────
@@ -304,6 +305,23 @@ export class AxisGestureHandler {
         );
       },
     });
+  }
+  /** Remember a drag listener so dispose() can release it; Node.dispose() does not. */
+  private trackDragListener(listener: RichDragListener): RichDragListener {
+    this.dragListeners.push(listener);
+    return listener;
+  }
+
+  /**
+   * Dispose the drag listeners this handler attached. RichDragListener links to
+   * the global keyboard-drag key-string properties, so an undisposed listener
+   * keeps its closures, and through them the graph, reachable.
+   */
+  public dispose(): void {
+    for (const listener of this.dragListeners) {
+      listener.dispose();
+    }
+    this.dragListeners.length = 0;
   }
 }
 

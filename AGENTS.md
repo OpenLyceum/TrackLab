@@ -50,9 +50,6 @@ Follows the shared [OpenLyceum accessibility convention](https://github.com/Open
 
 ## Compliance carve-outs
 
-- `memory-leak:OpenCVTracker` — OpenCV worker tracker; needs a WASM worker and video frames to exercise dispose.
-- `memory-leak:CalibrationToolNode` — overlay tool needs a laid-out video boundsProperty; constructor fails under happy-dom without it.
-- `memory-leak:KinematicsGraphNode` — graph chrome retains via StringManager / preferences Properties after dispose.
 - **Template drift (Baton `check-template-drift.sh`):** `vite.config.ts` is carved out; `build:single` is omitted (no single-file mode, see above); `icons` runs `generate-svg-icon` first; `videos/` at the repo root holds the sample clips served by `serveVideos`.
 - `vite.config.ts`: carved-out fork of the template (still reads `sim.config.json` for title / theme / Permissions-Policy). Keep in step with SceneryStackTemplate for `parseSimConfig`, `cspMetaTag`, `onBundlerLog`, and the PWA block; TrackLab-only deltas are the next two bullets.
 
