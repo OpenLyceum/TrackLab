@@ -53,11 +53,16 @@ Follows the shared [OpenLyceum accessibility convention](https://github.com/Open
 - `memory-leak:OpenCVTracker` — OpenCV worker tracker; needs a WASM worker and video frames to exercise dispose.
 - `memory-leak:CalibrationToolNode` — overlay tool needs a laid-out video boundsProperty; constructor fails under happy-dom without it.
 - `memory-leak:KinematicsGraphNode` — graph chrome retains via StringManager / preferences Properties after dispose.
-- **Domain clock:** `VideoPlaybackModel` drives video timing/scrubbing instead of composing fleet-standard `TimeModel`.
+- **Template drift (Baton `check-template-drift.sh`):** `vite.config.ts` is carved out; `build:single` is omitted (no single-file mode, see above); `icons` runs `generate-svg-icon` first; `videos/` at the repo root holds the sample clips served by `serveVideos`.
 - `vite.config.ts`: carved-out fork of the template (still reads `sim.config.json` for title / theme / Permissions-Policy). Keep in step with SceneryStackTemplate for `parseSimConfig`, `cspMetaTag`, `onBundlerLog`, and the PWA block; TrackLab-only deltas are the next two bullets.
+
+## Design decisions
+
+Deliberate departures from fleet conventions, kept here to explain them. No Baton check reads this section; exemptions a check needs stay under Compliance carve-outs.
+
+- **Domain clock:** `VideoPlaybackModel` drives video timing/scrubbing instead of composing fleet-standard `TimeModel`.
 - **Vite plugins / PWA:** TrackLab uses the shared `scripts/pwa-config.ts` with two extra plugins for ranged video and OpenCV. OpenCV downloads on first use and can initialize offline after one successful online load. The runtime cache holds only the OpenCV script and checks the network on subsequent online use. TrackLab omits the LMS single-file build because it uses separate video and WASM resources. `npm run icons` prefixes `generate-svg-icon` to regenerate its icon art.
 - **Permissions-Policy / CSP:** `sim.config.json` allows camera and microphone (`self`) for video capture. CSP deltas vs the template: `'wasm-unsafe-eval'` for OpenCV, `blob:` on `img-src`, and `data:` on `connect-src` (`@techstark/opencv-js` loads WASM as a base64 data URI).
-- **Template drift (Baton `check-template-drift.sh`):** `vite.config.ts` is carved out; `build:single` is omitted (no single-file mode, see above); `icons` runs `generate-svg-icon` first; `videos/` at the repo root holds the sample clips served by `serveVideos`.
 
 ## Testing
 
