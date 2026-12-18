@@ -118,6 +118,7 @@ export class AngleToolNode extends Node {
       cursor: "grab",
       tagName: "div",
       focusable: true,
+      focusHighlight: Shape.circle(0, 0, VERTEX_RADIUS + 5),
       accessibleName: a11yStrings.angleToolVertexStringProperty,
     });
     const vertexTouchArea = Shape.circle(0, 0, VERTEX_RADIUS + OVERLAY_TOUCH_DILATION);
@@ -134,6 +135,7 @@ export class AngleToolNode extends Node {
         cursor: "crosshair",
         tagName: "div",
         focusable: true,
+        focusHighlight: Shape.circle(0, 0, ENDPOINT_RADIUS + 5),
         accessibleName,
       });
       const touchArea = Shape.circle(0, 0, ENDPOINT_RADIUS + OVERLAY_TOUCH_DILATION);

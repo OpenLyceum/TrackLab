@@ -7,6 +7,7 @@
 
 import { DerivedProperty } from "scenerystack/axon";
 import { Bounds2, Dimension2, roundSymmetric, Vector2 } from "scenerystack/dot";
+import { Shape } from "scenerystack/kite";
 import { Circle, DOM, KeyboardListener, Node, Rectangle, RichDragListener, Text } from "scenerystack/scenery";
 import { PhetFont } from "scenerystack/scenery-phet";
 import TrackLabColors from "../../TrackLabColors.js";
@@ -292,6 +293,7 @@ export class VideoPlayerNode extends Node {
       cursor: "nwse-resize",
       tagName: "div",
       focusable: true,
+      focusHighlight: Shape.circle(0, 0, RESIZE_HANDLE_RADIUS + 5),
       accessibleName: a11yStrings.videoPanelResizeHandleStringProperty,
     });
     const resizeHandleColorListener = (c: import("scenerystack").Color) => {

@@ -95,6 +95,7 @@ export class MeasuringTapeNode extends Node {
         cursor: "grab",
         tagName: "div",
         focusable: true,
+        focusHighlight: Shape.circle(0, 0, ENDPOINT_RADIUS + 5),
         accessibleName,
       });
       const endpointTouchArea = Shape.circle(0, 0, ENDPOINT_RADIUS + OVERLAY_TOUCH_DILATION);

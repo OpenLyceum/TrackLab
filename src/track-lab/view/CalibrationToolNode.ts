@@ -116,6 +116,7 @@ export class CalibrationToolNode extends DigitizingAwareOverlayNode {
         cursor: "crosshair",
         tagName: "div",
         focusable: true,
+        focusHighlight: Shape.circle(0, 0, ENDPOINT_RADIUS + 5),
         accessibleName: accessibleName,
       });
     const endpoint1 = makeEndpoint(calibrationStrings.calibrationPoint1StringProperty);

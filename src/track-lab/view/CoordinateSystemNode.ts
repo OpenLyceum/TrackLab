@@ -150,6 +150,7 @@ export class CoordinateSystemNode extends DigitizingAwareOverlayNode {
       cursor: "crosshair",
       tagName: "div",
       focusable: true,
+      focusHighlight: Shape.circle(0, 0, HANDLE_RADIUS + 5),
       accessibleName: coordStrings.rotationHandleStringProperty,
     });
     handleDisk.touchArea = Shape.circle(0, 0, HANDLE_RADIUS + HANDLE_TOUCH_DILATION);
@@ -174,6 +175,7 @@ export class CoordinateSystemNode extends DigitizingAwareOverlayNode {
       cursor: "move",
       tagName: "div",
       focusable: true,
+      focusHighlight: Shape.circle(0, 0, ORIGIN_RADIUS + 6),
       accessibleName: coordStrings.coordinateSystemStringProperty,
     });
 
