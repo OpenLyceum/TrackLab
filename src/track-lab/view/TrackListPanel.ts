@@ -24,7 +24,7 @@ import { createTrackLabButton } from "../../TrackLabButton.js";
 import TrackLabColors, { getTrackColor } from "../../TrackLabColors.js";
 import { makePlusIcon, makeTrashIcon } from "../../TrackLabIcons.js";
 
-const a11yStrings = StringManager.getInstance().getA11y();
+const a11yStrings = StringManager.getInstance().getSimA11yStrings();
 
 import { PANEL_CORNER_RADIUS } from "../../TrackLabConstants.js";
 import TrackLabNamespace from "../../TrackLabNamespace.js";
@@ -168,8 +168,8 @@ export class TrackListPanel extends Panel {
   private readonly disposeTrackListPanel: () => void;
 
   public constructor(tracking: TrackingModel, videoLoadedProperty: TReadOnlyProperty<boolean>) {
-    const trackListStrings = StringManager.getInstance().getTrackList();
-    const responses = StringManager.getInstance().getA11yStrings().responses;
+    const trackListStrings = StringManager.getInstance().getTrackListStrings();
+    const responses = StringManager.getInstance().getSimA11yStrings().responses;
 
     // Width enforcer: invisible rectangle keeps the panel wide even when the
     // track list is empty.

@@ -233,8 +233,8 @@ export class InfoDialogNode extends Node {
   public constructor() {
     super({ visible: false });
 
-    const strings = StringManager.getInstance().getInfoDialog();
-    const a11y = StringManager.getInstance().getA11y();
+    const strings = StringManager.getInstance().getInfoDialogStrings();
+    const a11y = StringManager.getInstance().getSimA11yStrings();
 
     // ── Header: title + close button ─────────────────────────────────────────
     const titleText = new Text(strings.titleStringProperty, {

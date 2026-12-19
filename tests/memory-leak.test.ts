@@ -198,10 +198,10 @@ const componentVideoElement = document.createElement("video");
 const autoTrackingShownProperty = new BooleanProperty(true);
 const webcamFrameRateProperty = new NumberProperty(30);
 const stringManager = StringManager.getInstance();
-const autoTrackerStrings = stringManager.getAutoTracker();
-const dataTableStrings = stringManager.getDataTable();
-const webcamStrings = stringManager.getWebcam();
-const trackLabA11y = stringManager.getA11yStrings();
+const autoTrackerStrings = stringManager.getAutoTrackerStrings();
+const dataTableStrings = stringManager.getDataTableStrings();
+const webcamStrings = stringManager.getWebcamStrings();
+const trackLabA11y = stringManager.getSimA11yStrings();
 
 /** Sim-lifetime string, accessible-name and model Properties each component links to. */
 const autoTrackerLinkedProperties: readonly object[] = [
@@ -249,8 +249,8 @@ const webcamPanelLinkedProperties: readonly object[] = [
   webcamStrings.useVideoStringProperty,
   webcamStrings.cameraStringProperty,
   webcamStrings.recordFromWebcamStringProperty,
-  stringManager.getUI().fpsStringProperty,
-  stringManager.getVideo().frameRateStringProperty,
+  stringManager.getUiStrings().fpsStringProperty,
+  stringManager.getVideoStrings().frameRateStringProperty,
   webcamFrameRateProperty,
   // Linked by hand to style the preview and review <video> elements.
   TrackLabColors.videoBackgroundColorProperty,
@@ -427,7 +427,7 @@ describe("ConfigurableGraph LinePlot reuse", () => {
 // from the global a11y string Properties, so a row that is replaced without disposal leaks.
 // memory-leak-covers: TrackRowNode (private row owned by TrackListPanel)
 describe("TrackRowNode rebuilds in TrackListPanel", () => {
-  const a11yStrings = StringManager.getInstance().getA11y();
+  const a11yStrings = StringManager.getInstance().getSimA11yStrings();
 
   /** The TrackRowNode instances currently in the panel (the class is private to TrackListPanel). */
   function trackRows(root: Node): Node[] {
@@ -508,16 +508,16 @@ describe("video-panel components leave no listeners on string, accessible-name o
 // the sim runs; these cases prove its teardown (and its source controls') would
 // release everything if it were.
 
-const videoSourceStrings = stringManager.getVideoSource();
-const uiStrings = stringManager.getUI();
-const videoPlayerA11y = stringManager.getA11y();
+const videoSourceStrings = stringManager.getVideoSourceStrings();
+const uiStrings = stringManager.getUiStrings();
+const videoPlayerA11y = stringManager.getSimA11yStrings();
 const sourceListParent = new Node();
 const sourceVideoContentVisibleProperty = new BooleanProperty(true);
 const sourceVideoLoadedProperty = new BooleanProperty(true);
 
 /** Sim-lifetime string, accessible-name and model Properties VideoSourceControlNode links to. */
 const videoSourceControlLinkedProperties: readonly object[] = [
-  ...Object.values(stringManager.getVideoFiles()),
+  ...Object.values(stringManager.getVideoFilesStrings()),
   uiStrings.selectVideoStringProperty,
   uiStrings.sampleVideosStringProperty,
   uiStrings.myRecordingsStringProperty,
@@ -556,7 +556,7 @@ const videoPlayerLinkedProperties: readonly object[] = [
   videoPlayerA11y.videoPlayerStringProperty,
   videoPlayerA11y.videoPanelHandleStringProperty,
   videoPlayerA11y.videoPanelResizeHandleStringProperty,
-  stringManager.getVideo().loadFailedStringProperty,
+  stringManager.getVideoStrings().loadFailedStringProperty,
   trackLabModel.overlayTools.videoContentVisibleProperty,
   trackLabModel.overlayTools.autoTrackingProperty,
   trackLabModel.playback.videoLoadedProperty,

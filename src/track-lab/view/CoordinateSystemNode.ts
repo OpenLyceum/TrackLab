@@ -69,7 +69,7 @@ export class CoordinateSystemNode extends DigitizingAwareOverlayNode {
   ) {
     super(videoLoadedProperty, activeTrackIdProperty);
 
-    const coordStrings = StringManager.getInstance().getCoordSystem();
+    const coordStrings = StringManager.getInstance().getCoordSystemStrings();
 
     // ── Rotating node: axes + rotation handle ─────────────────────────────
     const rotatingNode = new Node();

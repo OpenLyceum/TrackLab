@@ -44,8 +44,8 @@ Follows the shared [OpenLyceum accessibility convention](https://github.com/Open
 `TrackLabScreenView` registers `TrackLabScreenSummaryContent` (live current-details) via the
 `screenSummaryContent` super-option and sets PDOM traversal order via a wrapper `Node`'s
 `pdomOrder` (ScreenView forbids `pdomOrder` on itself). A11y strings live under the top-level
-`a11y` key in each locale JSON, via `StringManager.getA11yStrings()` (and typed control names via
-`getA11y()`). Canvas overlays use `tagName: "div"` + `accessibleName`; data tables need
+`a11y` key in each locale JSON, nested per screen (`a11y.sim`), via `StringManager.getSimA11yStrings()`
+(the whole tree is `getA11yStrings()`). Canvas overlays use `tagName: "div"` + `accessibleName`; data tables need
 `<caption>` and `aria-label` on headers.
 
 ## Compliance carve-outs
