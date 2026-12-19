@@ -50,7 +50,7 @@ export class KinematicsGraphNode extends Node {
     listParent: Node,
     preferencesModel: TrackLabPreferencesModel,
   ) {
-    const a11yStrings = StringManager.getInstance().getA11y();
+    const a11yStrings = StringManager.getInstance().getSimA11yStrings();
     super({
       visible: false,
       tagName: "div",
@@ -255,7 +255,7 @@ export class KinematicsGraphNode extends Node {
       // Create checkbox with accessibility label.  Derived rather than a
       // `.value` snapshot so the name re-translates when the user switches
       // language (the sim enables supportsDynamicLocale).
-      const kinematicsGraphStrings = StringManager.getInstance().getKinematicsGraph();
+      const kinematicsGraphStrings = StringManager.getInstance().getKinematicsGraphStrings();
       const nameProperty = new DerivedProperty([kinematicsGraphStrings.trackItemStringProperty], (pattern) =>
         pattern.split("{{symbol}}").join(track.symbol),
       );

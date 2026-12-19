@@ -1,8 +1,31 @@
 /**
  * StringManager.ts
  *
- * Centralizes string management for trackLab.
- * Provides access to localized strings for all components.
+ * Centralizes all localized string access for the simulation.
+ *
+ * Strings are loaded from JSON files per locale and wrapped in reactive
+ * Property objects by SceneryStack. When the user switches language in the
+ * Preferences dialog, all StringProperties update automatically.
+ *
+ * ── How to add a locale ───────────────────────────────────────────────────────
+ * 1. Create src/i18n/strings_XX.json with the same keys as strings_en.json
+ * 2. Import it below and add `XX: stringsXX` to the locale map
+ * 3. Add "XX" to `availableLocales` in src/init.ts
+ *
+ * ── How to add a string ───────────────────────────────────────────────────────
+ * 1. Add the key + English value to strings_en.json
+ * 2. Add the same key + translated value to ALL other locale files
+ *    (TypeScript will show an error here if any locale is missing a key)
+ * 3. Expose the new StringProperty via a new getter method below
+ *
+ * ── JSON and getter layout (fleet standard, see Baton CONVENTIONS.md §4) ──────
+ * Top-level keys, in order: "title", "screens", domain groups, "a11y", "preferences".
+ * Accessibility text is nested per screen: "a11y.<screenKey>" matches "screens.<screenKey>";
+ * text shared by several screens goes in "a11y.common".
+ * Getters: getTitleStringProperty, getScreenNames, getA11yStrings (whole a11y tree),
+ * get<Screen>A11yStrings (one screen), getPreferences, and get<Group>Strings for every
+ * other top-level group. Fill {{placeholders}} with PatternStringProperty or
+ * StringUtils.fillIn, never String.replace.
  */
 
 import type { ReadOnlyProperty } from "scenerystack/axon";
@@ -126,7 +149,7 @@ export class StringManager {
   /**
    * Get playback control string properties
    */
-  public getControls(): {
+  public getControlStrings(): {
     playStringProperty: ReadOnlyProperty<string>;
     pauseStringProperty: ReadOnlyProperty<string>;
     resetStringProperty: ReadOnlyProperty<string>;
@@ -155,7 +178,7 @@ export class StringManager {
   /**
    * Get tracking string properties
    */
-  public getTracking(): {
+  public getTrackingStrings(): {
     trackStringProperty: ReadOnlyProperty<string>;
     targetStringProperty: ReadOnlyProperty<string>;
     originStringProperty: ReadOnlyProperty<string>;
@@ -180,7 +203,7 @@ export class StringManager {
   /**
    * Get video string properties
    */
-  public getVideo(): {
+  public getVideoStrings(): {
     openFileStringProperty: ReadOnlyProperty<string>;
     frameRateStringProperty: ReadOnlyProperty<string>;
     currentFrameStringProperty: ReadOnlyProperty<string>;
@@ -201,7 +224,7 @@ export class StringManager {
   /**
    * Get measurement string properties
    */
-  public getMeasurement(): {
+  public getMeasurementStrings(): {
     timeStringProperty: ReadOnlyProperty<string>;
     distanceStringProperty: ReadOnlyProperty<string>;
     angleStringProperty: ReadOnlyProperty<string>;
@@ -249,7 +272,7 @@ export class StringManager {
   /**
    * Get auto-tracker string properties
    */
-  public getAutoTracker(): {
+  public getAutoTrackerStrings(): {
     dragToSelectStringProperty: ReadOnlyProperty<string>;
     videoTrackingAreaStringProperty: ReadOnlyProperty<string>;
     trackingInitFailedStringProperty: ReadOnlyProperty<string>;
@@ -266,7 +289,7 @@ export class StringManager {
   /**
    * Get calibration tool string properties
    */
-  public getCalibration(): {
+  public getCalibrationStrings(): {
     pointsTooCloseStringProperty: ReadOnlyProperty<string>;
     calibrationPoint1StringProperty: ReadOnlyProperty<string>;
     calibrationPoint2StringProperty: ReadOnlyProperty<string>;
@@ -281,7 +304,7 @@ export class StringManager {
   /**
    * Get data table string properties
    */
-  public getDataTable(): {
+  public getDataTableStrings(): {
     titleStringProperty: ReadOnlyProperty<string>;
     csvStringProperty: ReadOnlyProperty<string>;
     noDataStringProperty: ReadOnlyProperty<string>;
@@ -300,7 +323,7 @@ export class StringManager {
   /**
    * Get track list string properties
    */
-  public getTrackList(): {
+  public getTrackListStrings(): {
     addTrackStringProperty: ReadOnlyProperty<string>;
     tracksStringProperty: ReadOnlyProperty<string>;
   } {
@@ -313,7 +336,7 @@ export class StringManager {
   /**
    * Get general UI string properties
    */
-  public getUI(): {
+  public getUiStrings(): {
     fpsStringProperty: ReadOnlyProperty<string>;
     selectVideoStringProperty: ReadOnlyProperty<string>;
     sampleVideosStringProperty: ReadOnlyProperty<string>;
@@ -332,7 +355,7 @@ export class StringManager {
   /**
    * Get coordinate system string properties
    */
-  public getCoordSystem(): {
+  public getCoordSystemStrings(): {
     xAxisLabelStringProperty: ReadOnlyProperty<string>;
     yAxisLabelStringProperty: ReadOnlyProperty<string>;
     rotationHandleStringProperty: ReadOnlyProperty<string>;
@@ -349,7 +372,7 @@ export class StringManager {
   /**
    * Get video source control string properties
    */
-  public getVideoSource(): {
+  public getVideoSourceStrings(): {
     downloadVideoStringProperty: ReadOnlyProperty<string>;
     openVideoFileStringProperty: ReadOnlyProperty<string>;
     recordWebcamStringProperty: ReadOnlyProperty<string>;
@@ -364,7 +387,7 @@ export class StringManager {
   /**
    * Get webcam string properties
    */
-  public getWebcam(): {
+  public getWebcamStrings(): {
     requestingAccessStringProperty: ReadOnlyProperty<string>;
     accessDeniedStringProperty: ReadOnlyProperty<string>;
     processingStringProperty: ReadOnlyProperty<string>;
@@ -409,7 +432,7 @@ export class StringManager {
   /**
    * Get kinematics graph string properties
    */
-  public getKinematicsGraph(): {
+  public getKinematicsGraphStrings(): {
     trackSelectorLabelStringProperty: ReadOnlyProperty<string>;
     noTracksStringProperty: ReadOnlyProperty<string>;
     trackItemStringProperty: ReadOnlyProperty<string>;
@@ -424,7 +447,7 @@ export class StringManager {
   /**
    * Get playback format string properties
    */
-  public getPlayback(): {
+  public getPlaybackStrings(): {
     secondsUnitStringProperty: ReadOnlyProperty<string>;
     durationZeroStringProperty: ReadOnlyProperty<string>;
   } {
@@ -438,119 +461,27 @@ export class StringManager {
    * Get accessibility string properties
    */
   /**
-   * Full accessibility (Interactive Description) string tree, including the
-   * screen-summary regions and live current-details templates. Complements the
-   * explicitly-typed getA11y() control-name accessor. See the shared
-   * OpenLyceum ACCESSIBILITY.md convention.
+   * Accessibility (Interactive Description) StringProperties for every screen.
+   *
+   * Returns the whole reactive `a11y` tree, one group per screen key.
    */
   public getA11yStrings() {
     return stringProperties.a11y;
   }
 
-  public getA11y(): {
-    infoDialogTab1StringProperty: ReadOnlyProperty<string>;
-    infoDialogTab2StringProperty: ReadOnlyProperty<string>;
-    videoPlayerStringProperty: ReadOnlyProperty<string>;
-    videoScrubberStringProperty: ReadOnlyProperty<string>;
-    rewindToStartStringProperty: ReadOnlyProperty<string>;
-    digitizingAreaStringProperty: ReadOnlyProperty<string>;
-    digitizeTrackStringProperty: ReadOnlyProperty<string>;
-    removeTrackStringProperty: ReadOnlyProperty<string>;
-    erasePointStringProperty: ReadOnlyProperty<string>;
-    restorePointStringProperty: ReadOnlyProperty<string>;
-    dataTableStringProperty: ReadOnlyProperty<string>;
-    exportCSVStringProperty: ReadOnlyProperty<string>;
-    measuringTapeBaseStringProperty: ReadOnlyProperty<string>;
-    measuringTapeTipStringProperty: ReadOnlyProperty<string>;
-    angleToolVertexStringProperty: ReadOnlyProperty<string>;
-    angleArm1StringProperty: ReadOnlyProperty<string>;
-    angleArm2StringProperty: ReadOnlyProperty<string>;
-    toggleAxesStringProperty: ReadOnlyProperty<string>;
-    toggleCalibrationStringProperty: ReadOnlyProperty<string>;
-    toggleMagnifierStringProperty: ReadOnlyProperty<string>;
-    toggleAutoTrackingStringProperty: ReadOnlyProperty<string>;
-    toggleMeasuringTapeStringProperty: ReadOnlyProperty<string>;
-    toggleAngleToolStringProperty: ReadOnlyProperty<string>;
-    graphRescaleStringProperty: ReadOnlyProperty<string>;
-    graphZoomInStringProperty: ReadOnlyProperty<string>;
-    graphZoomOutStringProperty: ReadOnlyProperty<string>;
-    graphPanLeftStringProperty: ReadOnlyProperty<string>;
-    graphPanRightStringProperty: ReadOnlyProperty<string>;
-    graphPanUpStringProperty: ReadOnlyProperty<string>;
-    graphPanDownStringProperty: ReadOnlyProperty<string>;
-    kinematicsGraphStringProperty: ReadOnlyProperty<string>;
-    selectTrackForGraphStringProperty: ReadOnlyProperty<string>;
-    graphResizeTopLeftStringProperty: ReadOnlyProperty<string>;
-    graphResizeTopRightStringProperty: ReadOnlyProperty<string>;
-    graphResizeBottomLeftStringProperty: ReadOnlyProperty<string>;
-    graphResizeBottomRightStringProperty: ReadOnlyProperty<string>;
-    tableResizeTopLeftStringProperty: ReadOnlyProperty<string>;
-    tableResizeTopRightStringProperty: ReadOnlyProperty<string>;
-    tableResizeBottomLeftStringProperty: ReadOnlyProperty<string>;
-    tableResizeBottomRightStringProperty: ReadOnlyProperty<string>;
-    toggleVideoVisibilityStringProperty: ReadOnlyProperty<string>;
-    graphPanelHeaderStringProperty: ReadOnlyProperty<string>;
-    videoPanelHandleStringProperty: ReadOnlyProperty<string>;
-    videoPanelResizeHandleStringProperty: ReadOnlyProperty<string>;
-    videoSourceStringProperty: ReadOnlyProperty<string>;
-    graphXAxisStringProperty: ReadOnlyProperty<string>;
-    graphYAxisStringProperty: ReadOnlyProperty<string>;
-  } {
-    return {
-      infoDialogTab1StringProperty: stringProperties.a11y.infoDialogTab1StringProperty,
-      infoDialogTab2StringProperty: stringProperties.a11y.infoDialogTab2StringProperty,
-      videoPlayerStringProperty: stringProperties.a11y.videoPlayerStringProperty,
-      videoScrubberStringProperty: stringProperties.a11y.videoScrubberStringProperty,
-      rewindToStartStringProperty: stringProperties.a11y.rewindToStartStringProperty,
-      digitizingAreaStringProperty: stringProperties.a11y.digitizingAreaStringProperty,
-      digitizeTrackStringProperty: stringProperties.a11y.digitizeTrackStringProperty,
-      removeTrackStringProperty: stringProperties.a11y.removeTrackStringProperty,
-      erasePointStringProperty: stringProperties.a11y.erasePointStringProperty,
-      restorePointStringProperty: stringProperties.a11y.restorePointStringProperty,
-      dataTableStringProperty: stringProperties.a11y.dataTableStringProperty,
-      exportCSVStringProperty: stringProperties.a11y.exportCSVStringProperty,
-      measuringTapeBaseStringProperty: stringProperties.a11y.measuringTapeBaseStringProperty,
-      measuringTapeTipStringProperty: stringProperties.a11y.measuringTapeTipStringProperty,
-      angleToolVertexStringProperty: stringProperties.a11y.angleToolVertexStringProperty,
-      angleArm1StringProperty: stringProperties.a11y.angleArm1StringProperty,
-      angleArm2StringProperty: stringProperties.a11y.angleArm2StringProperty,
-      toggleAxesStringProperty: stringProperties.a11y.toggleAxesStringProperty,
-      toggleCalibrationStringProperty: stringProperties.a11y.toggleCalibrationStringProperty,
-      toggleMagnifierStringProperty: stringProperties.a11y.toggleMagnifierStringProperty,
-      toggleAutoTrackingStringProperty: stringProperties.a11y.toggleAutoTrackingStringProperty,
-      toggleMeasuringTapeStringProperty: stringProperties.a11y.toggleMeasuringTapeStringProperty,
-      toggleAngleToolStringProperty: stringProperties.a11y.toggleAngleToolStringProperty,
-      graphRescaleStringProperty: stringProperties.a11y.graphRescaleStringProperty,
-      graphZoomInStringProperty: stringProperties.a11y.graphZoomInStringProperty,
-      graphZoomOutStringProperty: stringProperties.a11y.graphZoomOutStringProperty,
-      graphPanLeftStringProperty: stringProperties.a11y.graphPanLeftStringProperty,
-      graphPanRightStringProperty: stringProperties.a11y.graphPanRightStringProperty,
-      graphPanUpStringProperty: stringProperties.a11y.graphPanUpStringProperty,
-      graphPanDownStringProperty: stringProperties.a11y.graphPanDownStringProperty,
-      kinematicsGraphStringProperty: stringProperties.a11y.kinematicsGraphStringProperty,
-      selectTrackForGraphStringProperty: stringProperties.a11y.selectTrackForGraphStringProperty,
-      graphResizeTopLeftStringProperty: stringProperties.a11y.graphResizeTopLeftStringProperty,
-      graphResizeTopRightStringProperty: stringProperties.a11y.graphResizeTopRightStringProperty,
-      graphResizeBottomLeftStringProperty: stringProperties.a11y.graphResizeBottomLeftStringProperty,
-      graphResizeBottomRightStringProperty: stringProperties.a11y.graphResizeBottomRightStringProperty,
-      tableResizeTopLeftStringProperty: stringProperties.a11y.tableResizeTopLeftStringProperty,
-      tableResizeTopRightStringProperty: stringProperties.a11y.tableResizeTopRightStringProperty,
-      tableResizeBottomLeftStringProperty: stringProperties.a11y.tableResizeBottomLeftStringProperty,
-      tableResizeBottomRightStringProperty: stringProperties.a11y.tableResizeBottomRightStringProperty,
-      toggleVideoVisibilityStringProperty: stringProperties.a11y.toggleVideoVisibilityStringProperty,
-      graphPanelHeaderStringProperty: stringProperties.a11y.graphPanelHeaderStringProperty,
-      videoPanelHandleStringProperty: stringProperties.a11y.videoPanelHandleStringProperty,
-      videoPanelResizeHandleStringProperty: stringProperties.a11y.videoPanelResizeHandleStringProperty,
-      videoSourceStringProperty: stringProperties.a11y.videoSourceStringProperty,
-      graphXAxisStringProperty: stringProperties.a11y.graphXAxisStringProperty,
-      graphYAxisStringProperty: stringProperties.a11y.graphYAxisStringProperty,
-    };
+  /**
+   * The Sim screen's `a11y.sim` group: screen-summary regions, control names,
+   * live current-details templates and responses. See the shared OpenLyceum
+   * ACCESSIBILITY.md convention.
+   */
+  public getSimA11yStrings() {
+    return stringProperties.a11y.sim;
   }
 
   /**
    * Get info dialog string properties
    */
-  public getInfoDialog(): {
+  public getInfoDialogStrings(): {
     titleStringProperty: ReadOnlyProperty<string>;
     tab1LabelStringProperty: ReadOnlyProperty<string>;
     tab2LabelStringProperty: ReadOnlyProperty<string>;
@@ -605,7 +536,7 @@ export class StringManager {
   /**
    * Get video file label string properties
    */
-  public getVideoFiles(): {
+  public getVideoFilesStrings(): {
     ballOilStringProperty: ReadOnlyProperty<string>;
     bouncingCartStringProperty: ReadOnlyProperty<string>;
     cartPendulumStringProperty: ReadOnlyProperty<string>;

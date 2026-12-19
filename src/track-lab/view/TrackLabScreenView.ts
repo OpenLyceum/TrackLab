@@ -245,7 +245,7 @@ export class TrackLabScreenView extends ScreenView {
         infoDialogNode.visible = !infoDialogNode.visible;
       },
       scale: 0.5,
-      accessibleName: StringManager.getInstance().getA11yStrings().infoButtonStringProperty,
+      accessibleName: StringManager.getInstance().getSimA11yStrings().infoButtonStringProperty,
       tandem: Tandem.OPT_OUT,
     });
     this.addChild(infoButton);

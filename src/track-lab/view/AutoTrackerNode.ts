@@ -107,7 +107,7 @@ export class AutoTrackerNode extends Node {
     const { tracking, videoDimensionsProperty, timeToFrame, modelViewTransformProperty } = options;
     this.tracking = tracking;
 
-    const autoTrackerStrings = StringManager.getInstance().getAutoTracker();
+    const autoTrackerStrings = StringManager.getInstance().getAutoTrackerStrings();
 
     // ── Transparent hit area (receives drag events) ───────────────────────
     const hitArea = new Rectangle(0, 0, VIDEO_WIDTH, VIDEO_HEIGHT, {
@@ -115,7 +115,7 @@ export class AutoTrackerNode extends Node {
       cursor: "crosshair",
       tagName: "div",
       focusable: true,
-      accessibleHelpText: StringManager.getInstance().getA11yStrings().selectRegionStringProperty,
+      accessibleHelpText: StringManager.getInstance().getSimA11yStrings().selectRegionStringProperty,
       accessibleName: autoTrackerStrings.videoTrackingAreaStringProperty,
     });
     this.addChild(hitArea);

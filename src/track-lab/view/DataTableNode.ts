@@ -102,8 +102,8 @@ export class DataTableNode extends Node {
     videoLoadedProperty: TReadOnlyProperty<boolean>,
     unitProperty: TReadOnlyProperty<string>,
   ) {
-    const dataTableStrings = StringManager.getInstance().getDataTable();
-    const a11yStrings = StringManager.getInstance().getA11y();
+    const dataTableStrings = StringManager.getInstance().getDataTableStrings();
+    const a11yStrings = StringManager.getInstance().getSimA11yStrings();
 
     const getLabels = (): TableLabels => ({
       frame: dataTableStrings.frameStringProperty.value,
@@ -175,7 +175,7 @@ export class DataTableNode extends Node {
     const titleLabel = new Text(dataTableStrings.titleStringProperty, {
       tagName: "div",
       focusable: true,
-      accessibleName: StringManager.getInstance().getA11yStrings().moveTableStringProperty,
+      accessibleName: StringManager.getInstance().getSimA11yStrings().moveTableStringProperty,
       font: TITLE_FONT,
       fill: TrackLabColors.textOnDarkProperty,
     });

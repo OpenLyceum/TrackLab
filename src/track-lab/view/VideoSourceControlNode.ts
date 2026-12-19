@@ -107,9 +107,9 @@ export class VideoSourceControlNode extends HBox {
   ) {
     super({ spacing: CONTROLS_SPACING });
 
-    const uiStrings = StringManager.getInstance().getUI();
-    const videoFileStrings = StringManager.getInstance().getVideoFiles();
-    const videoSourceStrings = StringManager.getInstance().getVideoSource();
+    const uiStrings = StringManager.getInstance().getUiStrings();
+    const videoFileStrings = StringManager.getInstance().getVideoFilesStrings();
+    const videoSourceStrings = StringManager.getInstance().getVideoSourceStrings();
 
     const VIDEO_FILES: VideoFile[] = [
       {
@@ -358,7 +358,7 @@ export class VideoSourceControlNode extends HBox {
         buttonFill: TrackLabColors.comboBoxButtonFillProperty,
         listFill: TrackLabColors.comboBoxListFillProperty,
         highlightFill: TrackLabColors.comboBoxHighlightFillProperty,
-        accessibleName: StringManager.getInstance().getA11y().videoSourceStringProperty,
+        accessibleName: StringManager.getInstance().getSimA11yStrings().videoSourceStringProperty,
       });
     };
 
@@ -487,7 +487,7 @@ export class VideoSourceControlNode extends HBox {
     });
 
     // ── Eye toggle: show/hide video + all overlays ──────────────────────────
-    const a11yStrings = StringManager.getInstance().getA11y();
+    const a11yStrings = StringManager.getInstance().getSimA11yStrings();
     const iconFill = TrackLabColors.textOnDarkProperty;
     const eyeOnIcon = new Path(eyeSolidShape, { fill: iconFill });
     const eyeOffIcon = new Path(eyeSlashSolidShape, { fill: iconFill });

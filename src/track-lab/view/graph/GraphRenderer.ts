@@ -200,7 +200,7 @@ export class GraphRenderer {
     this.contentNode.addChild(this.yAxisLabelNode);
 
     // ── Control buttons ──────────────────────────────────────────────────────
-    const a11y = StringManager.getInstance().getA11y();
+    const a11y = StringManager.getInstance().getSimA11yStrings();
 
     const createButton = (label: string, onClick: () => void, accessibleName?: TReadOnlyProperty<string>): Node => {
       const buttonText = new Text(label, {

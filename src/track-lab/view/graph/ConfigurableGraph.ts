@@ -192,7 +192,7 @@ export class ConfigurableGraph extends Node {
     this.titlePanel.centerX = this.graphWidth / 2;
     this.titlePanel.bottom = TITLE_BOTTOM_OFFSET;
 
-    const a11yStrings = StringManager.getInstance().getA11y();
+    const a11yStrings = StringManager.getInstance().getSimA11yStrings();
     this.headerBar = this.controlsPanel.createHeaderBar(a11yStrings.graphPanelHeaderStringProperty);
 
     // ── Scene graph assembly ─────────────────────────────────────────────────

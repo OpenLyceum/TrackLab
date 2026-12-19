@@ -60,8 +60,8 @@ export class ControlPanel extends Panel {
    * @param trackLabPreferences - Determines whether the auto-tracking checkbox is shown.
    */
   public constructor(overlayTools: OverlayToolsModel, trackLabPreferences: TrackLabPreferencesModel) {
-    const a11yStrings = StringManager.getInstance().getA11y();
-    const responses = StringManager.getInstance().getA11yStrings().responses;
+    const a11yStrings = StringManager.getInstance().getSimA11yStrings();
+    const responses = StringManager.getInstance().getSimA11yStrings().responses;
 
     const autoTrackingCheckbox = makeRow(
       makeTrackingIcon(),

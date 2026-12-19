@@ -131,7 +131,7 @@ function makeRow(icon: Node, property: import("scenerystack/axon").BooleanProper
  */
 export class MeasurementToolsPanel extends Panel {
   public constructor(overlayTools: OverlayToolsModel) {
-    const a11yStrings = StringManager.getInstance().getA11y();
+    const a11yStrings = StringManager.getInstance().getSimA11yStrings();
 
     const rows = new VBox({
       children: [
