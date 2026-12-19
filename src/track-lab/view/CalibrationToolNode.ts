@@ -73,7 +73,7 @@ export class CalibrationToolNode extends DigitizingAwareOverlayNode {
   ) {
     super(videoLoadedProperty, activeTrackIdProperty);
 
-    const calibrationStrings = StringManager.getInstance().getCalibration();
+    const calibrationStrings = StringManager.getInstance().getCalibrationStrings();
 
     // ── Connecting line with shadow for visibility on all backgrounds ────
     // Shadow layer (rendered first, underneath)
@@ -195,7 +195,7 @@ export class CalibrationToolNode extends DigitizingAwareOverlayNode {
       buttonFill: TrackLabColors.comboBoxButtonFillProperty,
       listFill: TrackLabColors.comboBoxListFillProperty,
       highlightFill: TrackLabColors.comboBoxHighlightFillProperty,
-      accessibleName: StringManager.getInstance().getA11yStrings().calibrationUnitStringProperty,
+      accessibleName: StringManager.getInstance().getSimA11yStrings().calibrationUnitStringProperty,
       tandem: Tandem.OPT_OUT,
     });
 

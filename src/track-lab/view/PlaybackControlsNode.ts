@@ -16,7 +16,7 @@ import { StringManager } from "../../i18n/StringManager.js";
 import { createTrackLabButton } from "../../TrackLabButton.js";
 import TrackLabColors from "../../TrackLabColors.js";
 
-const a11yStrings = StringManager.getInstance().getA11y();
+const a11yStrings = StringManager.getInstance().getSimA11yStrings();
 
 import { makeEraserIcon, makeRestoreIcon } from "../../TrackLabIcons.js";
 import TrackLabNamespace from "../../TrackLabNamespace.js";
@@ -66,7 +66,7 @@ export class PlaybackControlsNode extends HBox {
   ) {
     super({ spacing: CONTROLS_SPACING, align: "center" });
 
-    const playbackStrings = StringManager.getInstance().getPlayback();
+    const playbackStrings = StringManager.getInstance().getPlaybackStrings();
 
     // ── Playback rate via TimeSpeed ────────────────────────────────────────
     // timeSpeedProperty is view-local (the TimeSpeed enum is a scenery-phet type

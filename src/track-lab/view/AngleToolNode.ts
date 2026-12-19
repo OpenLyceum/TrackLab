@@ -75,7 +75,7 @@ export class AngleToolNode extends Node {
   public constructor(visibleProperty: TReadOnlyProperty<boolean>, model: OverlayToolsModel) {
     super();
 
-    const a11yStrings = StringManager.getInstance().getA11y();
+    const a11yStrings = StringManager.getInstance().getSimA11yStrings();
 
     // ── Arm shadow lines ──────────────────────────────────────────────────
     const shadow1 = new Line(0, 0, 0, 0, {

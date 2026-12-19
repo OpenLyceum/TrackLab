@@ -17,7 +17,7 @@ import type { TrackLabModel } from "../model/TrackLabModel.js";
 
 export class TrackLabScreenSummaryContent extends ScreenSummaryContent {
   public constructor(model: TrackLabModel) {
-    const a11y = StringManager.getInstance().getA11yStrings();
+    const a11y = StringManager.getInstance().getSimA11yStrings();
 
     const currentDetailsProperty = new DerivedProperty(
       [

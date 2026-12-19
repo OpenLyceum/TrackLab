@@ -281,7 +281,7 @@ export class DigitizingOverlayNode extends Node {
       magnifierNode.setView(sx, sy, srcW, srcH, crosshairX, crosshairY);
     };
 
-    const a11yStrings = StringManager.getInstance().getA11y();
+    const a11yStrings = StringManager.getInstance().getSimA11yStrings();
 
     const digitizingOverlay = new Rectangle(0, 0, VIDEO_WIDTH, VIDEO_HEIGHT, {
       fill: "transparent",
@@ -439,7 +439,7 @@ export class DigitizingOverlayNode extends Node {
     magnifyVideoProperty.link(magnifyListener);
 
     const pointRecordedUtterance = new Utterance();
-    const responses = StringManager.getInstance().getA11yStrings().responses;
+    const responses = StringManager.getInstance().getSimA11yStrings().responses;
 
     digitizingOverlay.addInputListener(
       new FireListener({

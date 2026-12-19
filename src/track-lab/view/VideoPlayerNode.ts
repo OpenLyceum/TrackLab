@@ -77,7 +77,7 @@ export class VideoPlayerNode extends Node {
     super();
     this.playback = model.playback;
 
-    const a11yStrings = StringManager.getInstance().getA11y();
+    const a11yStrings = StringManager.getInstance().getSimA11yStrings();
 
     // ── HTML video element ─────────────────────────────────────────────────
     this.videoElement = document.createElement("video");
@@ -103,7 +103,7 @@ export class VideoPlayerNode extends Node {
     // Shown when the browser cannot decode the chosen video (unsupported
     // codec, network failure, etc.).  Cleared on the next loadstart so it
     // disappears as soon as the user selects a different source.
-    const videoStrings = StringManager.getInstance().getVideo();
+    const videoStrings = StringManager.getInstance().getVideoStrings();
     const videoErrorText = new Text(videoStrings.loadFailedStringProperty, {
       font: new PhetFont({ size: 15, weight: "bold" }),
       fill: TrackLabColors.trackerCrosshairStrokeProperty,

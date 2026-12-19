@@ -84,7 +84,7 @@ export class WebcamPanel extends Node {
   public constructor(options: WebcamPanelOptions) {
     super();
     this.frameRateProperty = options.frameRateProperty;
-    this.webcamStrings = StringManager.getInstance().getWebcam();
+    this.webcamStrings = StringManager.getInstance().getWebcamStrings();
 
     // ── Camera select ─────────────────────────────────────────────────────
     this.cameraSelect = document.createElement("select");
@@ -192,7 +192,7 @@ export class WebcamPanel extends Node {
     });
 
     // ── Frame rate control (only for webcam videos) ───────────────────────
-    const uiStrings = StringManager.getInstance().getUI();
+    const uiStrings = StringManager.getInstance().getUiStrings();
     const fpsLabel = new Text(uiStrings.fpsStringProperty, {
       font: SMALL_FONT,
       fill: TrackLabColors.textMutedProperty,
@@ -203,7 +203,7 @@ export class WebcamPanel extends Node {
       scale: FPS_PICKER_SCALE,
       touchAreaXDilation: 10,
       touchAreaYDilation: 5,
-      accessibleName: StringManager.getInstance().getVideo().frameRateStringProperty,
+      accessibleName: StringManager.getInstance().getVideoStrings().frameRateStringProperty,
       tandem: Tandem.OPT_OUT,
     });
 
@@ -293,7 +293,7 @@ export class WebcamPanel extends Node {
   private readonly videoBackgroundListener: (c: Color) => void;
   private readonly cameraAriaLabelListener: (label: string) => void;
   private readonly _stopButton: ReturnType<typeof createTrackLabButton>;
-  private readonly webcamStrings: ReturnType<StringManager["getWebcam"]>;
+  private readonly webcamStrings: ReturnType<StringManager["getWebcamStrings"]>;
 
   // ── Public ───────────────────────────────────────────────────────────────
 

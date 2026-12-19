@@ -96,7 +96,7 @@ export class GraphControlsPanel {
       listFill: TrackLabColors.controlPanelFillProperty,
       listStroke: TrackLabColors.controlPanelStrokeProperty,
       highlightFill: TrackLabColors.controlPanelStrokeProperty,
-      accessibleName: StringManager.getInstance().getA11y().graphXAxisStringProperty,
+      accessibleName: StringManager.getInstance().getSimA11yStrings().graphXAxisStringProperty,
     });
   }
 
@@ -126,7 +126,7 @@ export class GraphControlsPanel {
       listFill: TrackLabColors.controlPanelFillProperty,
       listStroke: TrackLabColors.controlPanelStrokeProperty,
       highlightFill: TrackLabColors.controlPanelStrokeProperty,
-      accessibleName: StringManager.getInstance().getA11y().graphYAxisStringProperty,
+      accessibleName: StringManager.getInstance().getSimA11yStrings().graphYAxisStringProperty,
     });
   }
 
@@ -142,14 +142,17 @@ export class GraphControlsPanel {
     this.yComboBox = this.buildYComboBox();
 
     // Create title in format "(Y vs X)"
-    const controls = StringManager.getInstance().getControls();
+    const controls = StringManager.getInstance().getControlStrings();
     this.leftParenNode = new Text(controls.graphOpenParenStringProperty, {
       font: TITLE_FONT,
       fill: TrackLabColors.textProperty,
     });
 
     this.vsTextNode = new Text(
-      new DerivedProperty([StringManager.getInstance().getControls().graphVsStringProperty], (vs: string) => ` ${vs} `),
+      new DerivedProperty(
+        [StringManager.getInstance().getControlStrings().graphVsStringProperty],
+        (vs: string) => ` ${vs} `,
+      ),
       {
         font: TITLE_FONT,
         fill: TrackLabColors.textProperty,

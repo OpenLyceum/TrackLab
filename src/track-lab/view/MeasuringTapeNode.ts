@@ -64,7 +64,7 @@ export class MeasuringTapeNode extends Node {
   public constructor(visibleProperty: TReadOnlyProperty<boolean>, model: OverlayToolsModel) {
     super();
 
-    const a11yStrings = StringManager.getInstance().getA11y();
+    const a11yStrings = StringManager.getInstance().getSimA11yStrings();
 
     // ── Shadow line (contrast on any background) ──────────────────────────
     const shadowLine = new Line(0, 0, 0, 0, {
