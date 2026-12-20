@@ -51,7 +51,10 @@ Follows the shared [OpenLyceum accessibility convention](https://github.com/Open
 ## Compliance carve-outs
 
 - **Template drift (Baton `check-template-drift.sh`):** `vite.config.ts` is carved out; `build:single` is omitted (no single-file mode, see above); `videos/` at the repo root holds the sample clips served by `serveVideos`.
-- `vite.config.ts`: carved-out fork of the template (still reads `sim.config.json` for title / theme / Permissions-Policy). Keep in step with SceneryStackTemplate for `parseSimConfig`, `cspMetaTag`, `onBundlerLog`, and the PWA block; TrackLab-only deltas are the next two bullets.
+- `vite.config.ts`: carved-out fork of the template (still reads `sim.config.json` for title / theme / Permissions-Policy). Keep in step with SceneryStackTemplate for `parseSimConfig`, `cspMetaTag`, `onBundlerLog`, and the PWA block; TrackLab-only deltas are the **Vite plugins / PWA** and **Permissions-Policy / CSP** bullets under Design decisions.
+- `tsconfig.json`: adds `ESNext.Disposable` to `lib` because `src/webcam.ts` implements `[Symbol.dispose]`.
+- `biome.json`: excludes `public/opencv-worker.js`, the plain-JavaScript OpenCV worker served as-is.
+- `@techstark/opencv-js`: OpenCV (WASM) for template-matching tracking; `vite.config.ts` serves and copies it as `opencv.js` for the worker.
 
 ## Design decisions
 
