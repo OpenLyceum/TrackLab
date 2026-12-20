@@ -1,5 +1,6 @@
 import { NumberProperty } from "scenerystack/axon";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { NTSC_FRAME_RATE } from "../../../src/track-lab/model/VideoPlaybackModel.js";
 import { WebcamPanel } from "../../../src/track-lab/view/WebcamPanel.js";
 
 describe("WebcamPanel open", () => {
@@ -30,6 +31,20 @@ describe("WebcamPanel open", () => {
     // Only the permission probe ran, and its temporary stream was released.
     expect(getUserMedia).toHaveBeenCalledOnce();
     expect(permissionTrack.stop).toHaveBeenCalledOnce();
+    panel.dispose();
+  });
+
+  it("handles fractional NTSC frame rates (29.97 fps) on the shared frameRateProperty", () => {
+    const frameRateProperty = new NumberProperty(30);
+    const panel = new WebcamPanel({
+      frameRateProperty,
+      onVideoReady: vi.fn(),
+      onCancel: vi.fn(),
+    });
+    expect(() => {
+      frameRateProperty.value = NTSC_FRAME_RATE;
+    }).not.toThrow();
+    expect(frameRateProperty.value).toBe(NTSC_FRAME_RATE);
     panel.dispose();
   });
 });

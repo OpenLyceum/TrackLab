@@ -14,6 +14,7 @@ import TrackLabNamespace from "../../TrackLabNamespace.js";
 
 // ── Frame rate options ─────────────────────────────────────────────────────
 export const DEFAULT_FRAME_RATE = 30;
+export const NTSC_FRAME_RATE = 29.97;
 export const FRAME_RATE_RANGE = new Range(1, 120);
 
 // ── Playback speed multiplier ──────────────────────────────────────────────

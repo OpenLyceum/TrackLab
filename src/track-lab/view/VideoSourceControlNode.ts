@@ -30,7 +30,12 @@ import {
   TOUCH_AREA_DILATION,
 } from "../../TrackLabConstants.js";
 import TrackLabNamespace from "../../TrackLabNamespace.js";
-import { DEFAULT_FRAME_RATE, type UploadedVideo, type WebcamRecording } from "../model/TrackLabModel.js";
+import {
+  DEFAULT_FRAME_RATE,
+  NTSC_FRAME_RATE,
+  type UploadedVideo,
+  type WebcamRecording,
+} from "../model/TrackLabModel.js";
 import type { VideoSourceModel } from "../model/VideoSourceModel.js";
 import { WebcamPanel } from "./WebcamPanel.js";
 
@@ -136,7 +141,7 @@ export class VideoSourceControlNode extends HBox {
       {
         labelProperty: videoFileStrings.cupsClipsStringProperty,
         filename: "cupsClips.mp4",
-        fps: DEFAULT_FRAME_RATE,
+        fps: NTSC_FRAME_RATE,
         frameCount: 52,
         tandemName: "cupsClipsItem",
       },
@@ -150,7 +155,7 @@ export class VideoSourceControlNode extends HBox {
       {
         labelProperty: videoFileStrings.pendulumStringProperty,
         filename: "pendulum.mp4",
-        fps: DEFAULT_FRAME_RATE,
+        fps: NTSC_FRAME_RATE,
         frameCount: 62,
         tandemName: "pendulumItem",
       },
@@ -164,7 +169,7 @@ export class VideoSourceControlNode extends HBox {
       {
         labelProperty: videoFileStrings.pucksCollideStringProperty,
         filename: "pucksCollide.mp4",
-        fps: DEFAULT_FRAME_RATE,
+        fps: NTSC_FRAME_RATE,
         frameCount: 33,
         tandemName: "pucksCollideItem",
       },
@@ -172,28 +177,28 @@ export class VideoSourceControlNode extends HBox {
         labelProperty: videoFileStrings.collisionOneStringProperty,
         filename: "collisionOne.webm",
         fps: DEFAULT_FRAME_RATE,
-        frameCount: 191,
+        frameCount: 190,
         tandemName: "collisionOneItem",
       },
       {
         labelProperty: videoFileStrings.collisionTwoStringProperty,
         filename: "collisionTwo.webm",
         fps: DEFAULT_FRAME_RATE,
-        frameCount: 247,
+        frameCount: 246,
         tandemName: "collisionTwoItem",
       },
       {
         labelProperty: videoFileStrings.oscillatingCarStringProperty,
         filename: "oscillatingCar.webm",
         fps: DEFAULT_FRAME_RATE,
-        frameCount: 243,
+        frameCount: 242,
         tandemName: "oscillatingCarItem",
       },
       {
         labelProperty: videoFileStrings.verticalTossStringProperty,
         filename: "verticalToss.webm",
         fps: DEFAULT_FRAME_RATE,
-        frameCount: 77,
+        frameCount: 76,
         tandemName: "verticalTossItem",
       },
     ];
