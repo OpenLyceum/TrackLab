@@ -358,7 +358,7 @@ export default defineConfig({
     headers: securityHeaders,
   },
   plugins: [
-    simMetadataHtml(packageJson.description, simConfig.themeColor),
+    simMetadataHtml(packageJson.description, simConfig),
     cspMetaTag(),
     serveVideos(),
     serveOpenCV(),
