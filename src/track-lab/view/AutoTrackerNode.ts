@@ -6,7 +6,7 @@
  */
 
 import type { TReadOnlyProperty } from "scenerystack/axon";
-import { type Dimension2, type Transform3, Vector2 } from "scenerystack/dot";
+import { type Dimension2, roundSymmetric, type Transform3, Vector2 } from "scenerystack/dot";
 import { Shape } from "scenerystack/kite";
 import {
   DragListener,
@@ -21,19 +21,21 @@ import {
 } from "scenerystack/scenery";
 import { PhetFont } from "scenerystack/scenery-phet";
 import { Tandem } from "scenerystack/tandem";
+import type { TrackerRegion } from "../../common/tracking/OpenCVTracker.js";
 import { StringManager } from "../../i18n/StringManager.js";
 import TrackLabColors from "../../TrackLabColors.js";
 import { OVERLAY_DRAG_SPEED, OVERLAY_SHIFT_DRAG_SPEED, VIDEO_HEIGHT, VIDEO_WIDTH } from "../../TrackLabConstants.js";
 import TrackLabNamespace from "../../TrackLabNamespace.js";
 import type { TrackingModel } from "../model/TrackingModel.js";
+import type { VideoPlaybackModel } from "../model/VideoPlaybackModel.js";
 
 /** Narrowed dependencies passed to AutoTrackerNode at construction time. */
 type AutoTrackerNodeOptions = {
   tracking: TrackingModel;
-  videoDimensionsProperty: TReadOnlyProperty<Dimension2>;
-  /** Converts a continuous time value to a discrete frame index. */
-  timeToFrame: (time: number) => number;
+  playback: VideoPlaybackModel;
   modelViewTransformProperty: TReadOnlyProperty<Transform3>;
+  /** Resolves once the video element shows the model's current frame. */
+  waitForFrame: () => Promise<void>;
 };
 
 const MAX_TRAIL = 150;
@@ -55,11 +57,13 @@ const LABELS_SPACING = 8; // vertical gap between hint text and error text
  *  2. User drags a bounding box around the object to track.
  *  3. AutoTrackerNode captures the template and starts tracking.
  *  4. If no track is active, a new track is automatically created and activated.
- *  5. On each video frame (timeupdate / seeked), the best-match position is
- *     computed via OpenCV template matching and shown as a red crosshair.
- *  6. Past positions are shown as a green trail of dots.
- *  7. Each new unique frame position is recorded to the active track via
- *     addPointToTrack, transforming from video-pixel to model coordinates.
+ *  5. The centre of the box is recorded at the current frame. The node then steps
+ *     through every later frame: seek, wait for the picture, match, record. The
+ *     clip is not played, because playback shows frames faster than they can be
+ *     matched and some would be skipped.
+ *  6. The best match is shown as a red crosshair and past positions as green dots.
+ *  7. The run ends at the last frame, or when the user plays, seeks, removes the
+ *     track, selects again or turns auto-tracking off.
  *
  * Local coordinates of this node correspond directly to video-pixel coordinates
  * (0,0 = top-left of video) because it is added to the same layer as the video
@@ -84,15 +88,13 @@ export class AutoTrackerNode extends Node {
   private readonly crosshairCircle: Path;
   private selecting = false;
   private selStart = Vector2.ZERO;
-  /** ID of the pending requestAnimationFrame callback (0 = none pending). */
-  private pendingFrameId = 0;
-  /** True while an async track() call is in flight; prevents concurrent tracking calls. */
-  private trackInProgress = false;
+  /** Bumped by reset() and by each new selection, so that an earlier run can tell it is over. */
+  private runId = 0;
 
   private readonly disposeAutoTrackerNode: () => void;
 
   /**
-   * @param videoElement - The video element used both for pixel capture and frame events.
+   * @param videoElement - The video element used for pixel capture.
    * @param autoTrackingShownProperty - Combined gate (video loaded AND toggle on); controls visibility.
    * @param options - Narrowed model dependencies: tracking sub-model, specific playback properties,
    *   and the model-view transform for converting pixel coordinates to model coordinates.
@@ -104,7 +106,8 @@ export class AutoTrackerNode extends Node {
   ) {
     super({ visible: false });
 
-    const { tracking, videoDimensionsProperty, timeToFrame, modelViewTransformProperty } = options;
+    const { tracking, playback, modelViewTransformProperty, waitForFrame } = options;
+    const { videoDimensionsProperty } = playback;
     this.tracking = tracking;
 
     const autoTrackerStrings = StringManager.getInstance().getAutoTrackerStrings();
@@ -183,6 +186,9 @@ export class AutoTrackerNode extends Node {
     // ── Drag listener: region selection ──────────────────────────────────
     const selection = {
       start: (point: Vector2) => {
+        this.runId++;
+        // The box must be drawn on the frame it is recorded at.
+        playback.isPlayingProperty.value = false;
         this.trailHead = 0;
         this.trailSize = 0;
         // resetTracker() increments the model's version counter so any in-flight
@@ -221,55 +227,82 @@ export class AutoTrackerNode extends Node {
           this.hintText.visible = true;
           return;
         }
-        const region = {
-          x: Math.min(this.selStart.x, p.x),
-          y: Math.min(this.selStart.y, p.y),
-          w: Math.abs(p.x - this.selStart.x),
-          h: Math.abs(p.y - this.selStart.y),
-        };
+        // Clamped to the video and to whole pixels, as the tracker crops its template,
+        // so that the recorded centre and the later matches refer to the same point.
+        const { width, height } = videoDimensionsProperty.value;
+        const x0 = roundSymmetric(Math.max(0, Math.min(this.selStart.x, p.x)));
+        const y0 = roundSymmetric(Math.max(0, Math.min(this.selStart.y, p.y)));
+        const x1 = roundSymmetric(Math.min(width, Math.max(this.selStart.x, p.x)));
+        const y1 = roundSymmetric(Math.min(height, Math.max(this.selStart.y, p.y)));
+        const region = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 
-        if (region.w > MIN_REGION_SIZE && region.h > MIN_REGION_SIZE) {
-          // Auto-create a track if none is active
-          if (!this.tracking.activeTrackIdProperty.value) {
-            this.tracking.addTrackAndActivate();
+        if (!(region.w > MIN_REGION_SIZE && region.h > MIN_REGION_SIZE)) {
+          this.hintText.visible = true;
+          return;
+        }
+        // Continue the active track, or create one if none is active
+        if (!(tracking.activeTrackIdProperty.value || tracking.addTrackAndActivate())) {
+          this.showError(autoTrackerStrings.trackLimitStringProperty.value);
+          return;
+        }
+        // biome-ignore lint/nursery/noFloatingPromises: trackFromRegion handles every rejection.
+        trackFromRegion(region);
+      },
+    };
+
+    /** Record the selected region at the current frame, then follow it to the end of the video. */
+    const trackFromRegion = async (region: TrackerRegion): Promise<void> => {
+      const runId = this.runId;
+      const trackId = tracking.activeTrackIdProperty.value;
+      let frame = playback.currentFrameProperty.value;
+
+      // Anything the user does to the video or the track ends the run.
+      const isCurrent = () =>
+        runId === this.runId &&
+        !playback.isPlayingProperty.value &&
+        playback.currentFrameProperty.value === frame &&
+        tracking.tracksProperty.value.some((track) => track.id === trackId);
+      // Points already on the track are kept: addPointToTrack ignores a recorded frame.
+      const record = (point: { x: number; y: number }) => {
+        const modelPoint = modelViewTransformProperty.value.inversePosition2(new Vector2(point.x, point.y));
+        if (trackId !== null) {
+          tracking.addPointToTrack(trackId, frame, playback.frameToTime(frame), modelPoint.x, modelPoint.y);
+        }
+        this.addToTrail(point);
+      };
+
+      try {
+        await waitForFrame();
+        // The first call loads the WASM module, which can take a while.
+        if (!(isCurrent() && (await tracking.initTracker(videoElement, region)))) {
+          return;
+        }
+        if (isCurrent()) {
+          record({ x: region.x + region.w / 2, y: region.y + region.h / 2 });
+        }
+        while (isCurrent() && frame < playback.lastFrame) {
+          frame++;
+          playback.seekToFrame(frame);
+          await waitForFrame();
+          const match = isCurrent() ? await tracking.trackFrame(videoElement) : null;
+          if (match && isCurrent()) {
+            record(match);
           }
-
-          // initTracker is async (loads WASM on first call); tracking begins
-          // automatically once isTrackerReady becomes true.  Staleness detection
-          // (new drag starting before this one resolves) is handled inside the
-          // model: initTracker() returns false when superseded.
-          // biome-ignore lint/nursery/noFloatingPromises: the try/catch inside handles every rejection.
-          (async () => {
-            try {
-              const ready = await this.tracking.initTracker(videoElement, region);
-              if (!ready) {
-                // Superseded by a newer drag — silently discard.
-                return;
-              }
-              // Guard against the race condition where the user removes the
-              // active track while WASM was loading.  If the track no longer
-              // exists, abort tracking so the crosshair doesn't appear with
-              // nowhere to record points.
-              const activeId = this.tracking.activeTrackIdProperty.value;
-              const trackStillExists =
-                activeId !== null && this.tracking.tracksProperty.value.some((t) => t.id === activeId);
-              if (!trackStillExists) {
-                this.tracking.resetTracker();
-                this.hintText.visible = true;
-              }
-            } catch {
-              // Recoverable: WASM can take a long time or fail under load. Show
-              // the overlay message instead of console.error (fuzz treats that
-              // as a sim crash).
-              this.errorText.string = autoTrackerStrings.trackingInitFailedStringProperty.value;
-              this.errorText.visible = true;
-              this.hintText.visible = true;
-            }
-          })();
-        } else {
+        }
+      } catch {
+        // Loading can fail under load, and reset() rejects a match in flight. Show
+        // the overlay message only for a real failure, and never console.error
+        // (fuzz treats that as a sim crash).
+        if (runId === this.runId) {
+          this.showError(autoTrackerStrings.trackingInitFailedStringProperty.value);
+        }
+      } finally {
+        if (runId === this.runId) {
+          tracking.resetTracker();
+          this.setCrosshairVisible(false);
           this.hintText.visible = true;
         }
-      },
+      }
     };
 
     const cursor = new Rectangle(-4, -4, 8, 8, {
@@ -334,65 +367,6 @@ export class AutoTrackerNode extends Node {
     };
     videoDimensionsProperty.link(videoDimensionsListener);
 
-    // ── Track on every video frame ────────────────────────────────────────
-    // OpenCV template matching (track()) runs asynchronously in the worker.
-    // Scheduling it via requestAnimationFrame coalesces rapid timeupdate/seeked
-    // events into at most one tracking call per browser paint cycle, preventing
-    // event callbacks from piling up and freezing the main thread.
-    const processFrame = async () => {
-      this.pendingFrameId = 0;
-      if (!(this.visible && this.tracking.isTrackerReady)) {
-        return;
-      }
-
-      // Capture the identity of the frame before the worker reads its pixels.
-      // Playback and track selection can change while matching is in flight.
-      const time = videoElement.currentTime;
-      const frame = timeToFrame(time);
-      const activeId = tracking.activeTrackIdProperty.value;
-      this.trackInProgress = true;
-      let pt: { x: number; y: number } | null = null;
-      try {
-        pt = await this.tracking.trackFrame(videoElement);
-      } catch {
-        // Tracker was disposed mid-flight (e.g. new selection started); skip frame.
-        return;
-      } finally {
-        this.trackInProgress = false;
-      }
-
-      if (!pt) {
-        return;
-      }
-
-      // O(1) ring-buffer write: overwrite the oldest slot when full.
-      this.trailBuf[this.trailHead] = pt;
-      this.trailHead = (this.trailHead + 1) % MAX_TRAIL;
-      if (this.trailSize < MAX_TRAIL) {
-        this.trailSize++;
-      }
-      this.updateTrackerVisuals(pt);
-
-      // ── Record position to model if a track is active ─────────────────
-      if (activeId) {
-        // Convert video-local pixel coords directly to model coords.
-        // The MVT operates in video-local space, matching these coordinates.
-        // Deduplication (skip if frame already recorded) is enforced inside
-        // TrackingModel.addPointToTrack().
-        const modelPt = modelViewTransformProperty.value.inversePosition2(new Vector2(pt.x, pt.y));
-        tracking.addPointToTrack(activeId, frame, time, modelPt.x, modelPt.y);
-      }
-    };
-
-    const onFrame = () => {
-      if (this.pendingFrameId === 0 && !this.trackInProgress) {
-        this.pendingFrameId = requestAnimationFrame(processFrame);
-      }
-    };
-    const listenerController = new AbortController();
-    videoElement.addEventListener("timeupdate", onFrame, { signal: listenerController.signal });
-    videoElement.addEventListener("seeked", onFrame, { signal: listenerController.signal });
-
     // ── Show/hide based on combined "video loaded && autoTracking" ────────
     const autoTrackingShownListener = (shown: boolean) => {
       if (!shown) {
@@ -407,8 +381,7 @@ export class AutoTrackerNode extends Node {
 
     // ── Centralised cleanup (mirrors the disposeXxx pattern used elsewhere) ─
     this.disposeAutoTrackerNode = () => {
-      listenerController.abort();
-      this.cancelPendingFrame();
+      this.runId++;
       autoTrackingShownProperty.unlink(autoTrackingShownListener);
       videoDimensionsProperty.unlink(videoDimensionsListener);
       this.tracking.resetTracker();
@@ -423,11 +396,20 @@ export class AutoTrackerNode extends Node {
     };
   }
 
-  private cancelPendingFrame(): void {
-    if (this.pendingFrameId !== 0) {
-      cancelAnimationFrame(this.pendingFrameId);
-      this.pendingFrameId = 0;
+  private showError(message: string): void {
+    this.errorText.string = message;
+    this.errorText.visible = true;
+    this.hintText.visible = true;
+  }
+
+  /** O(1) ring-buffer write: overwrite the oldest slot when full. */
+  private addToTrail(pt: { x: number; y: number }): void {
+    this.trailBuf[this.trailHead] = pt;
+    this.trailHead = (this.trailHead + 1) % MAX_TRAIL;
+    if (this.trailSize < MAX_TRAIL) {
+      this.trailSize++;
     }
+    this.updateTrackerVisuals(pt);
   }
 
   private setCrosshairVisible(visible: boolean): void {
@@ -460,8 +442,7 @@ export class AutoTrackerNode extends Node {
 
   /** Clear tracking state (template, trail, visuals, and any displayed error). */
   public reset(): void {
-    this.cancelPendingFrame();
-    this.trackInProgress = false;
+    this.runId++;
     // resetTracker() increments the model's version counter so any in-flight
     // initTracker rejection is treated as a cancellation rather than a real error.
     this.tracking.resetTracker();

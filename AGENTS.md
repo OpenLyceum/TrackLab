@@ -14,6 +14,7 @@ Physics for educators: `doc/model.md`. Architecture: `doc/implementation-notes.m
 |---|---|
 | Screen | `src/track-lab/TrackLabScreen.ts` |
 | Model | `model/TrackLabModel.ts` (coordinator), `TrackingModel.ts`, `VideoPlaybackModel.ts`, `VideoSourceModel.ts`, `OverlayToolsModel.ts`, `KinematicsComputer.ts` |
+| Frame times | `src/common/video/frameTimes.ts` (reads them from WebM / MP4 files), `model/sampleFrameTimes.ts` (bundled WebM clips) |
 | Tracking | `src/common/tracking/OpenCVTracker.ts` (template matching in Web Worker) |
 | View | `view/TrackLabScreenView.ts`, `VideoPlayerNode.ts`, `WebcamPanel.ts`, `KinematicsGraphNode.ts`, `DataTableNode.ts`, `TableRenderer.ts`, `TrackLabScreenSummaryContent.ts` |
 | Shared helpers | `src/TrackLabConstants.ts`, `TrackLabColors.ts`, `TrackLabButton.ts`, `TrackLabIcons.ts`, `webcam.ts` |
@@ -34,7 +35,9 @@ Physics for educators: `doc/model.md`. Architecture: `doc/implementation-notes.m
 
 - `ModelViewTransformFactory.buildModelViewTransform()` maps real-world units to video pixels from coordinate-system position/rotation and calibration endpoints. Moving axes or calibration **re-expresses** digitized track points so they stay pinned on the video.
 - Velocity and acceleration are **finite-difference estimates** from position series — noise amplifies on differentiation.
-- **Time sync is one-way and centralized.** `VideoPlayerNode` links `currentTimeProperty` → `videoElement.currentTime` (guarded by the `scrubbing` flag and a half-frame deadband). Writers of `currentTimeProperty` should *not* seek the element themselves; the video follows the model automatically.
+- **Time sync is centralized in `VideoPlayerNode`.** Paused: the model leads, and the element is sought to the *middle* of the current frame (`frameToSeekTime`), never read back. Playing: the video leads, one write per presented frame (`requestVideoFrameCallback`, or `timeupdate` without it). Writers of `currentTimeProperty` should *not* seek the element themselves.
+- **Frames have real times.** Convert with `frameToTime()` / `timeToFrame()` / `lastFrame`, never `frame / fps`: `frameTimesProperty` overrides the nominal rate for uploads that list their frames and for the bundled WebM clips.
+- **Auto-tracking steps, it does not play.** `AutoTrackerNode` seeks frame by frame after a selection; any user playback, seek or track removal ends the run.
 - **`TrackPoint.time` is authoritative, `frame` is derived.** Changing the frame rate renumbers `currentFrameProperty`, so `TrackingModel.retimeTrackPoints()` re-derives every stored point's index from its timestamp (wired in `TrackLabModel`). Lowering the rate can collide two points onto one index; first wins.
 - Up to 4 concurrent tracks (labels A–Z available; symbols are not reused) with independent colors for graphs and table rows.
 
@@ -76,8 +79,12 @@ Deliberate departures from fleet conventions, kept here to explain them. No Bato
 
 Actual specs:
 
-- `tests/webcam.test.ts` — animated WebP metadata and decoder cleanup on success, early returns and failures; stale or failed camera opens release their own stream
-- `tests/track-lab/view/WebcamPanel.test.ts` — Cancel during the permission prompt does not start the camera
+- `tests/webcam.test.ts` — upload metadata (object URL, infinite duration, unknown container, unplayable file); stale or failed camera opens release their own stream
+- `tests/track-lab/view/WebcamPanel.test.ts` — Cancel during the permission prompt does not start the camera; the recording's own frame rate; closing during processing
+- `tests/common/frameTimes.test.ts` — WebM / MP4 frame times against every bundled clip and the `sampleFrameTimes` table
+- `tests/track-lab/model/TrackLabModel.test.ts` — point time stamps, source activation, uploads dropped by reset, track limit
+- `tests/track-lab/view/AutoTrackerNode.test.ts` — one point per frame, continuing a track, interrupted runs
+- `tests/browser/video-analysis.spec.ts` — Playwright, by hand (`npx playwright test tests/browser`): uploads, picture vs model frame, auto-tracking, touch and keyboard digitizing, webcam and Reset All
 - `tests/track-lab/model/KinematicsComputer.test.ts`
 - `tests/track-lab/model/TrackingModel.test.ts`
 - `tests/track-lab/model/TrackRetiming.test.ts` — frame indices re-derived from timestamps on frame-rate change

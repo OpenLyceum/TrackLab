@@ -6,15 +6,24 @@
  */
 
 import type { TReadOnlyProperty } from "scenerystack/axon";
-import { Bounds2, type Dimension2, type Transform3, Vector2 } from "scenerystack/dot";
+import { Bounds2, type Dimension2, type Transform3, toFixed, Vector2 } from "scenerystack/dot";
 import { Shape } from "scenerystack/kite";
 import { StringUtils } from "scenerystack/phetcommon";
-import { CanvasNode, FireListener, KeyboardListener, Node, Path, Rectangle } from "scenerystack/scenery";
+import {
+  CanvasNode,
+  FireListener,
+  KeyboardDragListener,
+  KeyboardListener,
+  Node,
+  Path,
+  Rectangle,
+  type SceneryEvent,
+} from "scenerystack/scenery";
 import { Tandem } from "scenerystack/tandem";
 import { Utterance } from "scenerystack/utterance-queue";
 import { StringManager } from "../../i18n/StringManager.js";
 import TrackLabColors, { getTrackColor } from "../../TrackLabColors.js";
-import { VIDEO_HEIGHT, VIDEO_WIDTH } from "../../TrackLabConstants.js";
+import { OVERLAY_DRAG_SPEED, OVERLAY_SHIFT_DRAG_SPEED, VIDEO_HEIGHT, VIDEO_WIDTH } from "../../TrackLabConstants.js";
 import TrackLabNamespace from "../../TrackLabNamespace.js";
 import type { TrackingModel } from "../model/TrackingModel.js";
 import type { VideoPlaybackModel } from "../model/VideoPlaybackModel.js";
@@ -25,6 +34,10 @@ type DigitizingOverlayNodeOptions = {
   playback: VideoPlaybackModel;
   magnifyVideoProperty: TReadOnlyProperty<boolean>;
   modelViewTransformProperty: TReadOnlyProperty<Transform3>;
+  /** Calibration unit, for announcing the crosshair position. */
+  unitProperty: TReadOnlyProperty<string>;
+  /** While auto-tracking is on, drags select a region instead of digitizing. */
+  autoTrackingShownProperty: TReadOnlyProperty<boolean>;
   /** Record a digitized point on the given track at the given pixel position. */
   recordPoint: (trackId: string, pixelPoint: Vector2) => void;
   /** Delete the active track's point at the current frame, if there is one. */
@@ -37,9 +50,12 @@ const CUR_LW = 1;
 const CUR_SHADOW_LW = 2.5; // wider shadow stroke for contrast on all backgrounds
 
 // For touch input the crosshair is drawn above the contact point so the finger
-// does not occlude the target.  The recorded position is still the true touch
-// coordinate; only the visual indicator is shifted.
+// does not occlude the target.  The point is recorded at the crosshair, when the
+// finger lifts after a drag; a plain tap only shows where the crosshair would be.
 const TOUCH_CURSOR_OFFSET_Y = 64; // px — upward shift of the crosshair for touch
+const TOUCH_DRAG_THRESHOLD = 4; // px — finger travel that counts as aiming the crosshair
+
+const CROSSHAIR_DECIMAL_PLACES = 2; // precision of the announced crosshair position
 
 const MAG_SIZE = 175;
 const MAG_ZOOM = 4;
@@ -166,7 +182,7 @@ export class DigitizingOverlayNode extends Node {
   public constructor(videoElement: HTMLVideoElement, options: DigitizingOverlayNodeOptions, onPointAdded: () => void) {
     super();
 
-    const { tracking, playback, magnifyVideoProperty, modelViewTransformProperty } = options;
+    const { tracking, playback, magnifyVideoProperty, modelViewTransformProperty, autoTrackingShownProperty } = options;
 
     // Custom cursor: circle + 4 crosshair segments that stop at an empty centre.
     // Built as a single composite shape shared by both layers so positions are
@@ -208,6 +224,7 @@ export class DigitizingOverlayNode extends Node {
 
     // Track the last known cursor position so the magnifier can be redrawn
     // when the video frame changes without mouse movement.
+    // It is also where the keyboard and assistive technology record a point.
     let lastLocalPt: Vector2 | null = null;
 
     /**
@@ -289,7 +306,9 @@ export class DigitizingOverlayNode extends Node {
       visible: false,
       tagName: "div",
       focusable: true,
+      ariaRole: "application", // lets screen readers pass the arrow keys through
       accessibleName: a11yStrings.digitizingAreaStringProperty,
+      accessibleHelpText: a11yStrings.digitizingHelpStringProperty,
     });
     digitizingOverlay.addChild(cursorNode);
     digitizingOverlay.addChild(magnifierNode);
@@ -297,6 +316,10 @@ export class DigitizingOverlayNode extends Node {
     // ── Resize overlay to match the loaded video's display dimensions ──────
     const videoDimensionsListener = (dims: Dimension2) => {
       digitizingOverlay.setRect(0, 0, dims.width, dims.height);
+      // Without the extra strip the finger could not reach low enough to place the
+      // crosshair near the bottom of the video.
+      digitizingOverlay.touchArea = new Bounds2(0, 0, dims.width, dims.height + TOUCH_CURSOR_OFFSET_Y);
+      lastLocalPt = null;
     };
     playback.videoDimensionsProperty.link(videoDimensionsListener);
 
@@ -312,36 +335,62 @@ export class DigitizingOverlayNode extends Node {
       updateMagnifier(lastLocalPt.x, lastLocalPt.y, crosshairX, crosshairY);
     };
 
+    // The element shows the new picture only once its seek ends.
+    videoElement.addEventListener("seeked", updateMagnifierAtLastPt);
+
+    const videoBounds = () => {
+      const { width, height } = playback.videoDimensionsProperty.value;
+      return new Bounds2(0, 0, width, height);
+    };
+
+    /** Put the crosshair (and the magnifier, if on) at a point, kept inside the video. */
+    const showCursorAt = (point: Vector2) => {
+      const localPt = videoBounds().closestPointTo(point);
+      lastLocalPt = localPt;
+      cursorNode.translation = localPt;
+      cursorNode.visible = true;
+
+      const { width: overlayW, height: overlayH } = playback.videoDimensionsProperty.value;
+      magnifierNode.x = Math.max(0, Math.min(localPt.x - MAG_SIZE / 2, overlayW - MAG_SIZE));
+      magnifierNode.y = Math.max(0, Math.min(localPt.y - MAG_SIZE / 2, overlayH - MAG_SIZE));
+      magnifierNode.visible = magnifyVideoProperty.value;
+      updateMagnifierAtLastPt();
+    };
+    const hideCursor = () => {
+      cursorNode.visible = false;
+      magnifierNode.visible = false;
+    };
+
+    // For touch the crosshair sits above the finger so the target stays visible.
+    const pointerToCursor = (event: SceneryEvent): Vector2 => {
+      const point = digitizingOverlay.globalToLocalPoint(event.pointer.point);
+      return event.pointer.type === "touch" ? point.plusXY(0, -TOUCH_CURSOR_OFFSET_Y) : point;
+    };
+
+    let touchStart: Vector2 | null = null;
+    let touchDragged = false;
     digitizingOverlay.addInputListener({
-      move: (event) => {
-        // For touch: the crosshair sits above the finger so the target is visible.
-        // Use the offset position as the "current point" everywhere so the
-        // recorded coordinate matches the crosshair, not the raw contact point.
-        const rawLocalPt = digitizingOverlay.globalToLocalPoint(event.pointer.point);
-        const localPt = event.pointer.type === "touch" ? rawLocalPt.plusXY(0, -TOUCH_CURSOR_OFFSET_Y) : rawLocalPt;
-        lastLocalPt = localPt;
-        cursorNode.translation = localPt;
-        cursorNode.visible = true;
-
-        const { width: overlayW, height: overlayH } = playback.videoDimensionsProperty.value;
-        const magX = Math.max(0, Math.min(localPt.x - MAG_SIZE / 2, overlayW - MAG_SIZE));
-        const magY = Math.max(0, Math.min(localPt.y - MAG_SIZE / 2, overlayH - MAG_SIZE));
-        magnifierNode.x = magX;
-        magnifierNode.y = magY;
-
-        if (magnifyVideoProperty.value) {
-          const crosshairX = localPt.x - magX;
-          const crosshairY = localPt.y - magY;
-          updateMagnifier(localPt.x, localPt.y, crosshairX, crosshairY);
-          magnifierNode.visible = true;
-        } else {
-          magnifierNode.visible = false;
+      down: (event) => {
+        if (event.pointer.type === "touch") {
+          touchStart = event.pointer.point.copy();
+          touchDragged = false;
+          showCursorAt(pointerToCursor(event));
         }
       },
-      exit: () => {
-        cursorNode.visible = false;
-        magnifierNode.visible = false;
+      move: (event) => {
+        if (touchStart && event.pointer.point.distance(touchStart) > TOUCH_DRAG_THRESHOLD) {
+          touchDragged = true;
+        }
+        showCursorAt(pointerToCursor(event));
       },
+      exit: (event) => {
+        // Lifting a finger also exits. Leave the crosshair up, so a tap shows its offset.
+        if (event.pointer.type !== "touch") {
+          hideCursor();
+        }
+      },
+      focus: () => showCursorAt(lastLocalPt ?? videoBounds().center),
+      blur: hideCursor,
     });
 
     // ── Mark dots layer ─────────────────────────────────────────────────────
@@ -420,16 +469,18 @@ export class DigitizingOverlayNode extends Node {
     const frameRateListener = () => rebuildMarks();
     playback.frameRateProperty.link(frameRateListener);
 
-    const activeTrackListener = (activeId: string | null) => {
-      digitizingOverlay.visible = activeId !== null;
-      if (!activeId) {
-        cursorNode.visible = false;
+    const digitizingEnabledListener = () => {
+      const enabled = tracking.activeTrackIdProperty.value !== null && !autoTrackingShownProperty.value;
+      digitizingOverlay.visible = enabled;
+      if (!enabled) {
+        hideCursor();
       }
       // The erase-target ring follows the active track, so it must be redrawn
       // when the active track changes, not only when points change.
       rebuildMarks();
     };
-    tracking.activeTrackIdProperty.link(activeTrackListener);
+    tracking.activeTrackIdProperty.link(digitizingEnabledListener);
+    autoTrackingShownProperty.link(digitizingEnabledListener);
 
     const magnifyListener = (magnify: boolean) => {
       if (!magnify) {
@@ -438,40 +489,64 @@ export class DigitizingOverlayNode extends Node {
     };
     magnifyVideoProperty.link(magnifyListener);
 
+    const responses = a11yStrings.responses;
     const pointRecordedUtterance = new Utterance();
-    const responses = StringManager.getInstance().getSimA11yStrings().responses;
+    const crosshairUtterance = new Utterance();
+
+    /** Record a point where the crosshair is, then advance to the next frame. */
+    const recordAtCursor = () => {
+      const activeId = tracking.activeTrackIdProperty.value;
+      const track = tracking.tracksProperty.value.find((t) => t.id === activeId);
+      if (!(activeId && track)) {
+        return;
+      }
+      options.recordPoint(activeId, lastLocalPt ?? videoBounds().center);
+      // Read after recording, which pauses a playing video on its current frame.
+      pointRecordedUtterance.alert = StringUtils.fillIn(responses.pointRecordedPatternStringProperty.value, {
+        symbol: track.symbol,
+        frame: String(playback.currentFrameProperty.value),
+      });
+      digitizingOverlay.addAccessibleContextResponse(pointRecordedUtterance);
+      onPointAdded();
+    };
 
     digitizingOverlay.addInputListener(
       new FireListener({
         fire: (event) => {
-          if (!event) {
-            return;
+          if (event?.pointer.type === "touch" && !touchDragged) {
+            return; // a tap: the crosshair was not aimed
           }
-          const activeId = tracking.activeTrackIdProperty.value;
-          if (!activeId) {
-            return;
+          // A click from assistive technology has no position of its own; it uses the
+          // crosshair, which the arrow keys move.
+          if (event && event.pointer.type !== "pdom") {
+            showCursorAt(pointerToCursor(event));
           }
-
-          const track = tracking.tracksProperty.value.find((t) => t.id === activeId);
-          if (!track) {
-            return;
-          }
-
-          const rawLocalPt = digitizingOverlay.globalToLocalPoint(event.pointer.point);
-          const localPt = event.pointer.type === "touch" ? rawLocalPt.plusXY(0, -TOUCH_CURSOR_OFFSET_Y) : rawLocalPt;
-          const frame = playback.currentFrameProperty.value;
-
-          options.recordPoint(activeId, localPt);
-          pointRecordedUtterance.alert = StringUtils.fillIn(responses.pointRecordedPatternStringProperty.value, {
-            symbol: track.symbol,
-            frame: String(frame),
-          });
-          digitizingOverlay.addAccessibleContextResponse(pointRecordedUtterance);
-          onPointAdded();
+          recordAtCursor();
         },
         tandem: Tandem.OPT_OUT,
       }),
     );
+
+    // ── Keyboard: arrows aim the crosshair, Enter or Space records ──────────
+    const moveCrosshair = new KeyboardDragListener({
+      dragSpeed: OVERLAY_DRAG_SPEED,
+      shiftDragSpeed: OVERLAY_SHIFT_DRAG_SPEED,
+      drag: (_event, listener) => {
+        showCursorAt((lastLocalPt ?? videoBounds().center).plus(listener.modelDelta));
+      },
+      end: () => {
+        const point = modelViewTransformProperty.value.inversePosition2(lastLocalPt ?? videoBounds().center);
+        crosshairUtterance.alert = StringUtils.fillIn(responses.crosshairPositionPatternStringProperty.value, {
+          x: toFixed(point.x, CROSSHAIR_DECIMAL_PLACES),
+          y: toFixed(point.y, CROSSHAIR_DECIMAL_PLACES),
+          unit: options.unitProperty.value,
+        });
+        digitizingOverlay.addAccessibleContextResponse(crosshairUtterance);
+      },
+      tandem: Tandem.OPT_OUT,
+    });
+    digitizingOverlay.addInputListener(moveCrosshair);
+    digitizingOverlay.addInputListener(new KeyboardListener({ keys: ["enter", "space"], fire: recordAtCursor }));
 
     // Delete/Backspace erases the point under the ring. The overlay is
     // focusable so keyboard users reach this without a pointer; the erase
@@ -490,6 +565,7 @@ export class DigitizingOverlayNode extends Node {
     // Store cleanup function
     this.disposeDigitizingOverlay = () => {
       videoElement.removeEventListener("loadedmetadata", onMetadata);
+      videoElement.removeEventListener("seeked", updateMagnifierAtLastPt);
       TrackLabColors.digitizingMagnifierBorderProperty.unlink(repaintMagnifier);
       TrackLabColors.digitizingMagnifierCrosshairProperty.unlink(repaintMagnifier);
       TrackLabColors.digitizingMagnifierShadowProperty.unlink(repaintMagnifier);
@@ -498,7 +574,9 @@ export class DigitizingOverlayNode extends Node {
       tracking.tracksProperty.unlink(tracksListener);
       modelViewTransformProperty.unlink(mvtListener);
       playback.frameRateProperty.unlink(frameRateListener);
-      tracking.activeTrackIdProperty.unlink(activeTrackListener);
+      tracking.activeTrackIdProperty.unlink(digitizingEnabledListener);
+      autoTrackingShownProperty.unlink(digitizingEnabledListener);
+      moveCrosshair.dispose();
       magnifyVideoProperty.unlink(magnifyListener);
       for (const path of trackPaths.values()) {
         path.dispose();

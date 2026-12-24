@@ -59,7 +59,6 @@ export class PlaybackControlsNode extends HBox {
   public constructor(
     playback: VideoPlaybackModel,
     tracking: TrackingModel,
-    videoElement: HTMLVideoElement,
     onStepBackward: () => void,
     onStepForward: () => void,
     onErasePoint: () => void,
@@ -201,7 +200,7 @@ export class PlaybackControlsNode extends HBox {
 
         // Add major ticks
         for (let i = 0; i <= totalFrames; i += majorInterval) {
-          newScrubber.addMajorTick(i / frameRate);
+          newScrubber.addMajorTick(playback.frameToTime(i));
         }
 
         // Add minor ticks if interval is defined
@@ -209,7 +208,7 @@ export class PlaybackControlsNode extends HBox {
           for (let i = 0; i <= totalFrames; i += minorInterval) {
             // Skip if this is already a major tick
             if (i % majorInterval !== 0) {
-              newScrubber.addMinorTick(i / frameRate);
+              newScrubber.addMinorTick(playback.frameToTime(i));
             }
           }
         }
@@ -247,13 +246,6 @@ export class PlaybackControlsNode extends HBox {
     };
     playback.totalFrameCountProperty.lazyLink(totalFrameCountListener);
 
-    const onTimeChange = (time: number) => {
-      if (this.isScrubbing) {
-        videoElement.currentTime = time;
-      }
-    };
-    playback.currentTimeProperty.lazyLink(onTimeChange);
-
     // ── Time and frame info display ────────────────────────────────────────
     const timeRatioTextProperty = new DerivedProperty(
       [playback.currentTimeProperty, playback.durationProperty],
@@ -277,7 +269,7 @@ export class PlaybackControlsNode extends HBox {
         playback.frameRateProperty,
         playback.totalFrameCountProperty,
       ],
-      (time: number, duration: number, _frameRate: number, totalFrameCount: number) => {
+      (time: number, duration: number) => {
         if (duration <= 0) {
           return "0/0";
         }
@@ -285,8 +277,7 @@ export class PlaybackControlsNode extends HBox {
         if (!Number.isFinite(duration)) {
           return `${current}/?`;
         }
-        const total = totalFrameCount > 0 ? totalFrameCount : playback.timeToFrame(duration);
-        return `${current}/${total}`;
+        return `${current}/${playback.lastFrame + 1}`;
       },
     );
 
@@ -326,10 +317,7 @@ export class PlaybackControlsNode extends HBox {
         },
         enabledProperty: videoLoadedProxyProperty,
         accessibleName: a11yStrings.rewindToStartStringProperty,
-        listener: () => {
-          playback.seekToStart();
-          videoElement.currentTime = 0;
-        },
+        listener: () => playback.seekToStart(),
       },
     );
 
@@ -379,7 +367,6 @@ export class PlaybackControlsNode extends HBox {
       canErasePointProperty.dispose();
       timeSpeedProperty.unlink(onSpeedChange);
       playback.playbackRateProperty.unlink(onRateChange);
-      playback.currentTimeProperty.unlink(onTimeChange);
       playback.durationProperty.unlink(durationListener);
       playback.frameRateProperty.unlink(frameRateListener);
       playback.totalFrameCountProperty.unlink(totalFrameCountListener);

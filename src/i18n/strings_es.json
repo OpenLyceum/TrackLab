@@ -50,6 +50,9 @@
     "stepBackward": "Retroceder un paso",
     "stepForward": "Avanzar un paso",
     "rewindToStart": "Rebobinar al inicio",
+    "moveCrosshair": "Mover la retícula",
+    "moveCrosshairFine": "Mover la retícula en pasos más pequeños",
+    "recordPoint": "Registrar el punto en la retícula",
     "erasePoint": "Borrar punto en el fotograma actual",
     "resetZoom": "Restablecer el zoom",
     "zoomInOut": "Acercar/Alejar",
@@ -59,7 +62,8 @@
     "dragToSelect": "Arrastra sobre el video para seleccionar el objeto a seguir",
     "videoTrackingArea": "Área de seguimiento de video — arrastra para seleccionar el objeto a seguir",
     "trackingInitFailed": "Falló la inicialización del seguimiento. Inténtalo de nuevo.",
-    "framesTracked": "● {{count}} fotogramas"
+    "framesTracked": "● {{count}} fotogramas",
+    "trackLimit": "No se pueden añadir más pistas. Selecciona una pista para continuarla."
   },
   "calibration": {
     "pointsTooClose": "Puntos demasiado cercanos — sepáralos para calibrar",
@@ -151,9 +155,9 @@
     "addTrackTitle": "4. Añadir una pista",
     "addTrackBody": "En el panel de pistas, haz clic en «+ Añadir pista» para crear una nueva pista (A, B, C…). Pueden estar activas hasta 4 pistas a la vez.",
     "digitizeTitle": "5. Digitalizar fotograma a fotograma",
-    "digitizeBody": "Selecciona una pista y haz clic en la posición del objeto en el video. Activa la lupa para mayor precisión. El video avanza un fotograma después de cada clic. Vuelve a hacer clic en el mismo fotograma para mover un punto, o pulsa Supr para borrarlo.",
+    "digitizeBody": "Selecciona una pista y haz clic en la posición del objeto en el video. Activa la lupa para mayor precisión. El video avanza un fotograma después de cada clic. Vuelve a hacer clic en el mismo fotograma para mover un punto, o pulsa Supr para borrarlo. En una pantalla táctil, arrastra hasta que la retícula quede sobre el objeto y luego levanta el dedo.",
     "autoTrackTitle": "Seguimiento automático",
-    "autoTrackBody": "Activa el seguimiento automático en el panel de control, luego arrastra un cuadro de selección alrededor del objeto. TrackLab lo seguirá automáticamente a lo largo de los fotogramas restantes.",
+    "autoTrackBody": "Activa el seguimiento automático en el panel de control, luego arrastra un cuadro de selección alrededor del objeto. TrackLab recorre los fotogramas restantes y registra el objeto en cada uno. Los puntos van a la pista seleccionada, o a una nueva si no hay ninguna seleccionada.",
     "measuringTapeTitle": "Cinta métrica",
     "measuringTapeBody": "Activa la cinta métrica desde el panel de control. Arrastra los dos extremos para medir distancias reales en cualquier lugar del video.",
     "angleToolTitle": "Herramienta de ángulo",
@@ -161,7 +165,7 @@
     "kinematicsGraphTitle": "Gráfica cinemática",
     "kinematicsGraphBody": "La gráfica configurable representa dos cantidades cualesquiera entre sí. Elige entre posición, velocidad, aceleración, rapidez o tiempo en cada eje.",
     "dataTableTitle": "Tabla de datos",
-    "dataTableBody": "Todos los puntos digitalizados aparecen en una tabla que muestra el fotograma, el tiempo y la posición. Haz clic en el botón CSV para descargar tus datos."
+    "dataTableBody": "Todos los puntos digitalizados aparecen en una tabla que muestra el fotograma, el tiempo y la posición. Haz clic en el botón CSV para descargar tus datos. Haz clic en una fila para ir a su fotograma."
   },
   "a11y": {
     "sim": {
@@ -170,7 +174,8 @@
       "videoPlayer": "Reproductor de video",
       "videoScrubber": "Línea de tiempo del video — arrastra para buscar",
       "rewindToStart": "Rebobinar al inicio",
-      "digitizingArea": "Área de digitalización del video — haz clic para registrar la posición de la pista activa, o pulsa Supr para borrar el punto de este fotograma",
+      "digitizingArea": "Área de digitalización del video",
+      "digitizingHelp": "Haz clic en el objeto para registrar su posición en la pista activa. Con el teclado, mueve la retícula con las teclas de flecha, mantén pulsada Mayús para pasos más pequeños y pulsa Intro o Espacio para registrar. Pulsa Supr para borrar el punto de este fotograma.",
       "digitizeTrack": "Digitalizar la pista {{symbol}}",
       "removeTrack": "Eliminar la pista {{symbol}}",
       "erasePoint": "Borrar el punto digitalizado en el fotograma actual",
@@ -232,7 +237,8 @@
         "calibrationHidden": "Herramienta de calibración oculta.",
         "trackAddedPattern": "Pista {{symbol}} añadida.",
         "trackRemovedPattern": "Pista {{symbol}} eliminada.",
-        "pointRecordedPattern": "Punto registrado para la pista {{symbol}} en el fotograma {{frame}}."
+        "pointRecordedPattern": "Punto registrado para la pista {{symbol}} en el fotograma {{frame}}.",
+        "crosshairPositionPattern": "Retícula en x = {{x}}, y = {{y}} {{unit}}."
       }
     }
   },

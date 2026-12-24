@@ -207,6 +207,11 @@ export class KinematicsGraphNode extends Node {
     };
   }
 
+  /** Restore the graph's initial axes, zoom and size. The screen view restores the position. */
+  public reset(): void {
+    this.graph.reset();
+  }
+
   public override dispose(): void {
     this.disposeKinematicsGraph();
     super.dispose();

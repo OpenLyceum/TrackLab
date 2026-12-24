@@ -3,7 +3,8 @@
  * Handles MediaStream, MediaRecorder, and device enumeration.
  */
 
-import { roundSymmetric } from "scenerystack/dot";
+import { roundSymmetric, toFixedNumber } from "scenerystack/dot";
+import { averageFrameRate, readFrameTimes } from "./common/video/frameTimes.js";
 import TrackLabNamespace from "./TrackLabNamespace.js";
 
 /** Frame rate constraints for getUserMedia. */
@@ -43,157 +44,46 @@ function getSupportedMimeType(): string {
 }
 
 /**
- * Count the total number of frames in a WebM video by playing it through at
- * maximum speed and tracking presented frames via requestVideoFrameCallback.
- * Also resolves the true duration for WebM blobs that initially report Infinity.
- *
- * Returns frameCount=0 when requestVideoFrameCallback is unavailable; callers
- * should fall back to a duration-based frame estimate in that case.
+ * Duration of a video file in seconds, as measured by the browser. Rejects when
+ * the browser cannot play the file. WebM recordings from MediaRecorder report
+ * Infinity until sought past the end, so do that here.
  */
-function countWebmFrames(blob: Blob): Promise<{ frameCount: number; duration: number }> {
-  return new Promise((resolve, reject) => {
-    const video = document.createElement("video");
-    video.preload = "auto";
-    video.muted = true;
-    // Prefer srcObject over createObjectURL+.src so the blob is not reinterpreted as an HTML URL.
-    video.srcObject = blob;
+export function probeVideoDuration(blob: Blob): Promise<number> {
+  const { promise, resolve, reject } = Promise.withResolvers<number>();
+  const video = document.createElement("video");
+  video.preload = "metadata";
+  // An object URL, not srcObject: Chromium accepts only a MediaStream or MediaSourceHandle there.
+  const blobUrl = URL.createObjectURL(blob);
 
-    let lastPresentedFrames = 0;
-    let settled = false;
-
-    // biome-ignore lint/plugin/no-native-timer: async host/hardware delay (not sim step)
-    const timeoutId = setTimeout(() => {
-      if (!settled) {
-        settled = true;
-        video.srcObject = null;
-        reject(new Error("Timeout counting WebM frames"));
-      }
-    }, 60000);
-
-    const cleanup = () => {
-      clearTimeout(timeoutId);
-      video.srcObject = null;
-    };
-
-    video.addEventListener("ended", () => {
-      if (settled) {
-        return;
-      }
-      settled = true;
-      const duration = video.duration;
-      cleanup();
-      if (Number.isFinite(duration) && duration > 0) {
-        resolve({ frameCount: lastPresentedFrames, duration });
-      } else {
-        reject(new Error("Could not determine video duration"));
-      }
-    });
-
-    video.onerror = () => {
-      if (!settled) {
-        settled = true;
-        cleanup();
-        reject(new Error("Failed to load video for frame counting"));
-      }
-    };
-
-    video.addEventListener("loadedmetadata", () => {
-      (async () => {
-        // Fix Infinity duration (WebM recordings from MediaRecorder start with Infinity)
-        if (!Number.isFinite(video.duration)) {
-          await new Promise<void>((res) => {
-            const onSeeked = () => {
-              video.removeEventListener("seeked", onSeeked);
-              res();
-            };
-            video.addEventListener("seeked", onSeeked);
-            video.currentTime = Number.MAX_SAFE_INTEGER;
-          });
-          // Seek back to the beginning before counting frames
-          await new Promise<void>((res) => {
-            const onSeeked = () => {
-              video.removeEventListener("seeked", onSeeked);
-              res();
-            };
-            video.addEventListener("seeked", onSeeked);
-            video.currentTime = 0;
-          });
-        }
-
-        video.playbackRate = 16;
-
-        if ("requestVideoFrameCallback" in video) {
-          const onFrame = (_now: DOMHighResTimeStamp, metadata: VideoFrameCallbackMetadata) => {
-            lastPresentedFrames = metadata.presentedFrames;
-            if (!video.ended) {
-              video.requestVideoFrameCallback(onFrame);
-            }
-          };
-          video.requestVideoFrameCallback(onFrame);
-        }
-
-        await video.play();
-      })().catch(() => undefined);
-    });
-  });
-}
-
-/**
- * Fix WebM blob duration by seeking to the end to force browser to calculate it.
- * WebM files from MediaRecorder often have Infinity duration until seeked.
- */
-export function fixWebmDuration(blob: Blob): Promise<{ blob: Blob; duration: number }> {
-  return new Promise((resolve, reject) => {
-    const video = document.createElement("video");
-    video.preload = "metadata";
-
-    const blobUrl = URL.createObjectURL(blob);
-    video.src = blobUrl;
-
-    // Shared cleanup: cancel the timeout and revoke the blob URL.
-    // Called exactly once from whichever path settles the promise first.
-    const cleanup = (tid: ReturnType<typeof setTimeout>) => {
-      clearTimeout(tid);
-      URL.revokeObjectURL(blobUrl);
-    };
-
-    // Start the timeout *before* assigning event handlers so the ID is
-    // available inside the handlers through the closure.
-    // biome-ignore lint/plugin/no-native-timer: async host/hardware delay (not sim step)
-    const timeoutId = setTimeout(() => {
-      URL.revokeObjectURL(blobUrl);
-      reject(new Error("Timeout while fixing video duration"));
-    }, 10000);
-
-    video.onloadedmetadata = () => {
-      // If duration is already valid, return immediately
-      if (Number.isFinite(video.duration) && video.duration > 0) {
-        cleanup(timeoutId);
-        resolve({ blob, duration: video.duration });
-        return;
-      }
-
-      // Seek to a very large time to force duration calculation
+  const settleIfKnown = () => {
+    if (Number.isFinite(video.duration) && video.duration > 0) {
+      resolve(video.duration);
+      return true;
+    }
+    return false;
+  };
+  video.onloadedmetadata = () => {
+    if (!settleIfKnown()) {
       video.currentTime = Number.MAX_SAFE_INTEGER;
-    };
+    }
+  };
+  video.onseeked = () => {
+    if (!settleIfKnown()) {
+      reject(new Error("Could not determine video duration"));
+    }
+  };
+  video.onerror = () => reject(new Error("Failed to load video"));
+  // biome-ignore lint/plugin/no-native-timer: async host/hardware delay (not sim step)
+  const timeoutId = setTimeout(() => reject(new Error("Timeout while reading video duration")), 10000);
+  video.src = blobUrl;
 
-    video.onseeked = () => {
-      // Now duration should be available
-      const duration = video.duration;
-      video.currentTime = 0; // Reset to beginning
-      cleanup(timeoutId);
-
-      if (Number.isFinite(duration) && duration > 0) {
-        resolve({ blob, duration });
-      } else {
-        reject(new Error("Could not determine video duration"));
-      }
-    };
-
-    video.onerror = () => {
-      cleanup(timeoutId);
-      reject(new Error("Failed to load video for duration fix"));
-    };
+  return promise.finally(() => {
+    clearTimeout(timeoutId);
+    video.onloadedmetadata = null;
+    video.onseeked = null;
+    video.onerror = null;
+    video.removeAttribute("src");
+    URL.revokeObjectURL(blobUrl);
   });
 }
 
@@ -550,123 +440,30 @@ export async function estimateVideoFrameRate(
   };
 }
 
-// ── Animated WebP frame detection ────────────────────────────────────────────
-
-const WEBP_DEFAULT_FPS = 30;
-
-/**
- * Returns frame count, total duration (seconds), and average fps for an
- * animated WebP image using the ImageDecoder API (Chrome 94+).
- * Resolves to null if the API is unavailable or the file is not a valid
- * animated WebP.
- */
-async function getAnimatedWebPInfo(blob: Blob): Promise<{ frameCount: number; duration: number; fps: number } | null> {
-  if (typeof ImageDecoder === "undefined") {
-    return null;
-  }
-  try {
-    const decoder = new ImageDecoder({ data: blob.stream(), type: "image/webp", preferAnimation: true });
-    try {
-      await decoder.tracks.ready;
-      const track = decoder.tracks.selectedTrack;
-      if (!track) {
-        return null;
-      }
-      const frameCount = track.frameCount;
-      if (frameCount <= 0) {
-        return null;
-      }
-      // Sum per-frame durations (microseconds) to get total duration in seconds.
-      let totalMicroseconds = 0;
-      for (let i = 0; i < frameCount; i++) {
-        const result = await decoder.decode({ frameIndex: i });
-        totalMicroseconds += result.image.duration ?? 0;
-        result.image.close();
-      }
-      const duration = totalMicroseconds / 1_000_000;
-      const fps = duration > 0 ? frameCount / duration : WEBP_DEFAULT_FPS;
-      return { frameCount, duration, fps };
-    } finally {
-      decoder.close();
-    }
-  } catch {
-    // Not a valid animated WebP or ImageDecoder threw — fall back gracefully.
-    return null;
-  }
-}
-
 TrackLabNamespace.register("WebcamRecorder", WebcamRecorder);
 
 // ── Video file metadata extraction ────────────────────────────────────────────
 
-export type VideoFileMetadata = {
+const FPS_DECIMAL_PLACES = 3; // enough for NTSC rates such as 29.97
+
+type VideoFileMetadata = {
   duration: number;
+  /** Average frame rate from the file, or the caller's default when unknown. */
   fps: number;
-  /** Exact frame count when known; undefined when only duration is available. */
-  frameCount?: number;
+  /** Time of each frame, or null when the file does not list them. */
+  frameTimes: readonly number[] | null;
 };
 
 /**
- * Extract duration, fps, and frame count from an uploaded video or animated-WebP
- * file.  Handles three cases:
+ * Extract the duration, frame rate and frame times of an uploaded video.
+ * Rejects when the browser cannot play the file.
  *
- *  1. Animated WebP – uses ImageDecoder to count frames and sum per-frame durations.
- *  2. WebM video   – plays through at high speed via requestVideoFrameCallback to
- *     count exact frames and resolve the true duration (fixes MediaRecorder Infinity).
- *  3. All other video formats – probes duration via a temporary HTMLVideoElement.
- *
- * @param file       - The File (or Blob with a `name`) to probe.
+ * @param file       - The file to probe.
  * @param defaultFps - Frame rate to use when it cannot be derived from the file.
  */
-export async function extractVideoFileMetadata(file: File, defaultFps: number): Promise<VideoFileMetadata> {
-  if (file.type === "image/webp") {
-    const info = await getAnimatedWebPInfo(file);
-    const knownCount = info?.frameCount ?? 0;
-    return {
-      duration: info?.duration ?? 0,
-      fps: info?.fps ?? defaultFps,
-      ...(knownCount > 0 ? { frameCount: knownCount } : {}),
-    };
-  }
-
-  if (file.type === "video/webm" || file.name.toLowerCase().endsWith(".webm")) {
-    try {
-      const { frameCount, duration } = await countWebmFrames(file);
-      return {
-        duration,
-        fps: frameCount > 0 && duration > 0 ? frameCount / duration : defaultFps,
-        ...(frameCount > 0 ? { frameCount } : {}),
-      };
-    } catch {
-      // Frame counting failed (timeout or unsupported API) — load with unknown duration.
-      return { duration: 0, fps: defaultFps };
-    }
-  }
-
-  // Generic video: probe duration via a temporary video element.
-  return new Promise<VideoFileMetadata>((resolve) => {
-    const tempVideo = document.createElement("video");
-    tempVideo.preload = "metadata";
-    tempVideo.srcObject = file;
-    const cleanup = () => {
-      tempVideo.srcObject = null;
-    };
-    tempVideo.addEventListener(
-      "loadedmetadata",
-      () => {
-        const duration = Number.isFinite(tempVideo.duration) ? tempVideo.duration : 0;
-        cleanup();
-        resolve({ duration, fps: defaultFps });
-      },
-      { once: true },
-    );
-    tempVideo.addEventListener(
-      "error",
-      () => {
-        cleanup();
-        resolve({ duration: 0, fps: defaultFps });
-      },
-      { once: true },
-    );
-  });
+export async function extractVideoFileMetadata(file: Blob, defaultFps: number): Promise<VideoFileMetadata> {
+  const duration = await probeVideoDuration(file);
+  const frameTimes = await readFrameTimes(file);
+  const fps = frameTimes ? toFixedNumber(averageFrameRate(frameTimes), FPS_DECIMAL_PLACES) : defaultFps;
+  return { duration, fps, frameTimes };
 }

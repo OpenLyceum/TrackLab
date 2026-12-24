@@ -55,9 +55,11 @@ describe("VideoPlaybackModel seeking", () => {
   });
 
   it("clamps at the end of the video", () => {
+    // 10 s at 30 fps holds frames 0 to 299; there is no picture at t = 10 s.
     model.currentTimeProperty.value = 10;
     model.seekByFrames(1);
-    expect(model.currentTimeProperty.value).toBe(10);
+    expect(model.currentFrameProperty.value).toBe(299);
+    expect(model.currentTimeProperty.value).toBeCloseTo(299 / 30);
   });
 
   it("does nothing when no video is loaded", () => {
@@ -80,6 +82,56 @@ describe("VideoPlaybackModel seeking", () => {
 
     expect(model.currentTimeProperty.value).toBe(0);
     expect(model.isPlayingProperty.value).toBe(false);
+  });
+});
+
+describe("VideoPlaybackModel frame times", () => {
+  const FRAME_TIMES = [0, 0.031, 0.063, 0.112, 0.143];
+  let model: VideoPlaybackModel;
+
+  beforeEach(() => {
+    model = new VideoPlaybackModel();
+    model.updateDuration(0.18);
+    model.frameTimesProperty.value = FRAME_TIMES;
+  });
+
+  it("steps through every real frame time once", () => {
+    const visited = [model.currentTimeProperty.value];
+    for (let i = 1; i < FRAME_TIMES.length; i++) {
+      model.seekByFrames(1);
+      visited.push(model.currentTimeProperty.value);
+      expect(model.currentFrameProperty.value).toBe(i);
+    }
+    expect(visited).toEqual(FRAME_TIMES);
+    model.seekByFrames(1);
+    expect(model.currentFrameProperty.value).toBe(4);
+  });
+
+  it("leaves out a final frame that starts at the reported duration", () => {
+    model.updateDuration(0.143);
+    expect(model.lastFrame).toBe(3);
+  });
+
+  it("maps the video clock to the frame on screen, tolerating truncation", () => {
+    expect(model.clockToFrame(0.111)).toBe(3); // truncated 0.112
+    expect(model.clockToFrame(0.1)).toBe(2);
+    expect(model.clockToFrame(9)).toBe(4);
+    expect(model.timeToFrame(0.1)).toBe(3); // nearest, not latest
+  });
+
+  it.each([
+    ["known frame times", FRAME_TIMES],
+    ["a constant rate", null],
+  ])("seeks strictly inside the frame with %s", (_name, frameTimes) => {
+    model.frameTimesProperty.value = frameTimes;
+    expect(model.lastFrame).toBe(4);
+    expect(model.frameToSeekTime(0)).toBe(0);
+    for (let frame = 1; frame <= model.lastFrame; frame++) {
+      expect(model.frameToSeekTime(frame)).toBeGreaterThan(model.frameToTime(frame) + 0.005);
+      expect(model.frameToSeekTime(frame)).toBeLessThan(
+        frame < model.lastFrame ? model.frameToTime(frame + 1) - 0.005 : 0.18,
+      );
+    }
   });
 });
 

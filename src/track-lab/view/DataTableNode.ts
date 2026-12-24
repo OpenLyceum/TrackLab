@@ -81,6 +81,7 @@ function getTableColors(): TableColors {
     symbolShadow: TrackLabColors.tableSymbolShadowProperty.value.toCSS(),
     background: TrackLabColors.tableBackgroundProperty.value.toCSS(),
     currentRow: TrackLabColors.tableCurrentRowProperty.value.toCSS(),
+    focusRing: TrackLabColors.tableFocusRingProperty.value.toCSS(),
   };
 }
 
@@ -93,6 +94,7 @@ export class DataTableNode extends Node {
 
   // ── Resize state ──────────────────────────────────────────────────────────
   private readonly panel: Panel;
+  private readonly tableDomNode: DOM;
   private readonly isResizingProperty = new BooleanProperty(false);
   private readonly resizeHandles: Rectangle[] = [];
 
@@ -120,7 +122,7 @@ export class DataTableNode extends Node {
     // a navigation surface: find a bad point here, then erase it from the
     // playback controls without hunting for a 2px dot on the video.
     const tableRenderer = new TableRenderer(getTableColors(), getLabels(), getA11yLabels(), (frame: number) => {
-      playback.currentTimeProperty.value = frame / playback.frameRateProperty.value;
+      playback.seekToFrame(frame);
     });
 
     const tableDomNode = new DOM(tableRenderer.wrapper, { allowInput: true });
@@ -203,6 +205,7 @@ export class DataTableNode extends Node {
 
     super({ visible: false });
     this.panel = panel;
+    this.tableDomNode = tableDomNode;
     this.tableRenderer = tableRenderer;
     this.addChild(panel);
 
@@ -243,6 +246,7 @@ export class DataTableNode extends Node {
       TrackLabColors.tableSymbolShadowProperty,
       TrackLabColors.tableBackgroundProperty,
       TrackLabColors.tableCurrentRowProperty,
+      TrackLabColors.tableFocusRingProperty,
     ];
     const localeProperties = [
       dataTableStrings.frameStringProperty,
@@ -520,6 +524,12 @@ export class DataTableNode extends Node {
         handle.mouseArea = handle.localBounds.dilated(RESIZE_HANDLE_MOUSE_DILATION);
       }
     });
+  }
+
+  /** Restore the initial size. The screen view restores the position. */
+  public reset(): void {
+    this.tableRenderer.resetDimensions();
+    this.tableDomNode.invalidateDOM(); // measure now: the ResizeObserver reports a frame later
   }
 
   public override dispose(): void {

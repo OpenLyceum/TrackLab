@@ -13,13 +13,13 @@ import { PhetFont } from "scenerystack/scenery-phet";
 import TrackLabColors from "../../TrackLabColors.js";
 import { VIDEO_HEIGHT, VIDEO_WIDTH } from "../../TrackLabConstants.js";
 import type { TrackLabModel } from "../model/TrackLabModel.js";
-import type { VideoPlaybackModel } from "../model/VideoPlaybackModel.js";
 
 // ── Frame / header geometry ────────────────────────────────────────────────────
 // The "frame" is the background panel that encloses the source controls and acts
 // as the primary drag target for moving the video panel.
 const FRAME_INNER_PADDING = 4; // padding inside the frame above and below the source controls
 const FRAME_BOTTOM_GAP = 2; // gap between frame bottom and video content top
+const SEEK_TOLERANCE = 1e-4; // s; smaller differences are rounding in currentTime
 const RESIZE_HANDLE_RADIUS = 5; // px radius of the corner resize knob
 
 import { StringManager } from "../../i18n/StringManager.js";
@@ -62,7 +62,6 @@ export class VideoPlayerNode extends Node {
    * Width tracks the visual width of the scaled video content.
    */
   public readonly panelHeaderBar: Rectangle;
-  private readonly playback: VideoPlaybackModel;
   private readonly disposeVideoPlayer: () => void;
   /** Tracks the current blob URL so it can be revoked when a new one is loaded. */
   private currentBlobUrl: string | null = null;
@@ -75,7 +74,6 @@ export class VideoPlayerNode extends Node {
    */
   public constructor(model: TrackLabModel, listParent: Node) {
     super();
-    this.playback = model.playback;
 
     const a11yStrings = StringManager.getInstance().getSimA11yStrings();
 
@@ -112,6 +110,8 @@ export class VideoPlayerNode extends Node {
     });
 
     const onVideoError = () => {
+      // Nothing is loaded any more, so the controls must not act on the previous video.
+      model.playback.unload();
       videoErrorText.visible = true;
     };
     const onVideoLoadStart = () => {
@@ -126,12 +126,70 @@ export class VideoPlayerNode extends Node {
     this.videoElement.addEventListener("error", onVideoError, { signal });
     this.videoElement.addEventListener("loadstart", onVideoLoadStart, { signal });
 
+    // ── Keep the model time and the video element in step ─────────────────
+    // While playing, the video leads: each presented frame writes its own time to
+    // the model. While paused, the model leads and the video never writes back,
+    // because currentTime is truncated to microseconds and the error would build
+    // up from step to step.
+    let writingFromVideo = false;
+    const writeTimeFromVideo = (frame: number) => {
+      if (this.playbackControlsNode.scrubbing || !model.playback.videoLoadedProperty.value) {
+        return;
+      }
+      writingFromVideo = true;
+      model.playback.seekToFrame(frame);
+      writingFromVideo = false;
+    };
+
+    // Every writer of currentTimeProperty relies on this listener to move the video,
+    // so none of them assigns videoElement.currentTime itself. Seeking before a video
+    // is loaded would set the start position of the next one.
+    const syncVideoFromModel = () => {
+      if (writingFromVideo || !model.playback.videoLoadedProperty.value) {
+        return;
+      }
+      const seekTime = model.playback.frameToSeekTime(model.playback.currentFrameProperty.value);
+      if (Math.abs(this.videoElement.currentTime - seekTime) > SEEK_TOLERANCE) {
+        this.videoElement.currentTime = seekTime;
+      }
+    };
+    const onModelTime = () => {
+      if (!writingFromVideo) {
+        videoErrorText.visible = false;
+      }
+      syncVideoFromModel();
+    };
+    model.playback.currentTimeProperty.lazyLink(onModelTime);
+    // A new rate moves the frame boundaries under the same time.
+    model.playback.frameRateProperty.lazyLink(syncVideoFromModel);
+
+    // requestVideoFrameCallback reports every presented frame; timeupdate fires only
+    // about four times a second and is the fallback for browsers without it.
+    const hasFrameCallback = typeof this.videoElement.requestVideoFrameCallback === "function";
+    const canFollowVideo = () => model.playback.isPlayingProperty.value && !this.videoElement.seeking;
+    let frameCallbackId = 0;
+    if (hasFrameCallback) {
+      const onVideoFrame = (_now: DOMHighResTimeStamp, metadata: VideoFrameCallbackMetadata) => {
+        if (canFollowVideo()) {
+          writeTimeFromVideo(model.playback.clockToFrame(metadata.mediaTime));
+        }
+        frameCallbackId = this.videoElement.requestVideoFrameCallback(onVideoFrame);
+      };
+      frameCallbackId = this.videoElement.requestVideoFrameCallback(onVideoFrame);
+    } else {
+      const onTimeUpdate = () => {
+        if (canFollowVideo()) {
+          writeTimeFromVideo(model.playback.clockToFrame(this.videoElement.currentTime));
+        }
+      };
+      this.videoElement.addEventListener("timeupdate", onTimeUpdate, { signal });
+    }
+
     const updateDuration = () => {
       model.playback.updateDuration(this.videoElement.duration);
     };
 
     const onLoadedMetadata = () => {
-      model.playback.currentTimeProperty.value = 0;
       updateDuration();
       // WebM files from MediaRecorder report Infinity until seeked to the end.
       // Trigger that seek here; durationchange (already listened to) will fire
@@ -151,6 +209,7 @@ export class VideoPlayerNode extends Node {
     this.videoElement.addEventListener("durationchange", updateDuration, { signal });
 
     const onEnded = () => {
+      writeTimeFromVideo(model.playback.lastFrame);
       model.playback.isPlayingProperty.value = false;
     };
     this.videoElement.addEventListener("ended", onEnded, { signal });
@@ -162,9 +221,9 @@ export class VideoPlayerNode extends Node {
     );
     const autoTrackerNode = new AutoTrackerNode(this.videoElement, autoTrackingShownProperty, {
       tracking: model.tracking,
-      videoDimensionsProperty: model.playback.videoDimensionsProperty,
-      timeToFrame: (time: number) => model.playback.timeToFrame(time),
+      playback: model.playback,
       modelViewTransformProperty: model.overlayTools.modelViewTransformProperty,
+      waitForFrame: () => this.waitForSeek(),
     });
 
     // ── Manual digitizing overlay ─────────────────────────────────────────
@@ -175,10 +234,12 @@ export class VideoPlayerNode extends Node {
         playback: model.playback,
         magnifyVideoProperty: model.overlayTools.magnifyVideoProperty,
         modelViewTransformProperty: model.overlayTools.modelViewTransformProperty,
+        unitProperty: model.overlayTools.calibUnitProperty,
+        autoTrackingShownProperty,
         recordPoint: (trackId, pixelPoint) => model.recordTrackPoint(trackId, pixelPoint),
         erasePoint: () => model.deleteTrackPointAtCurrentFrame(),
       },
-      () => this.stepForward(),
+      () => model.playback.seekByFrames(1),
     );
 
     this.videoContentLayer = new Node({
@@ -197,7 +258,11 @@ export class VideoPlayerNode extends Node {
 
     // ── Play / Pause ───────────────────────────────────────────────────────
     const isPlayingListener = (isPlaying: boolean) => {
+      videoErrorText.visible = false;
       if (isPlaying) {
+        if (model.playback.currentFrameProperty.value >= model.playback.lastFrame) {
+          model.playback.currentTimeProperty.value = 0; // replay from the start
+        }
         this.videoElement.play().catch((err: unknown) => {
           if (err instanceof DOMException) {
             if (err.name === "AbortError") {
@@ -214,6 +279,11 @@ export class VideoPlayerNode extends Node {
         });
       } else {
         this.videoElement.pause();
+        if (!(hasFrameCallback || this.videoElement.seeking || this.videoElement.ended)) {
+          writeTimeFromVideo(model.playback.clockToFrame(this.videoElement.currentTime));
+        }
+        // The element may have moved on since the last reported frame; bring it back.
+        syncVideoFromModel();
       }
     };
     model.playback.isPlayingProperty.lazyLink(isPlayingListener);
@@ -228,9 +298,8 @@ export class VideoPlayerNode extends Node {
     this.playbackControlsNode = new PlaybackControlsNode(
       model.playback,
       model.tracking,
-      this.videoElement,
-      () => this.seekByFrames(-1),
-      () => this.seekByFrames(1),
+      () => model.playback.seekByFrames(-1),
+      () => model.playback.seekByFrames(1),
       () => model.deleteTrackPointAtCurrentFrame(),
     );
     // Pin to the video width so internal text changes never shift the row.
@@ -239,17 +308,14 @@ export class VideoPlayerNode extends Node {
     // ── Video source controls ─────────────────────────────────────────────
     this.videoSourceControlNode = new VideoSourceControlNode(
       model.sources,
-      model.playback.isPlayingProperty,
+      model.playback,
       model,
-      model.playback.frameRateProperty,
       listParent,
       (url) => {
-        model.playback.isPlayingProperty.value = false;
         autoTrackerNode.reset();
         this.loadUrl(url);
       },
-      (blob, duration) => {
-        model.playback.isPlayingProperty.value = false;
+      (blob) => {
         autoTrackerNode.reset();
         if (this.currentBlobUrl) {
           URL.revokeObjectURL(this.currentBlobUrl);
@@ -257,7 +323,9 @@ export class VideoPlayerNode extends Node {
         this.currentBlobUrl = URL.createObjectURL(blob);
         this.videoElement.src = this.currentBlobUrl;
         this.videoElement.load();
-        model.playback.updateDuration(duration);
+      },
+      () => {
+        videoErrorText.visible = true;
       },
       model.overlayTools.videoContentVisibleProperty,
       model.playback.videoLoadedProperty,
@@ -382,40 +450,6 @@ export class VideoPlayerNode extends Node {
     };
     this.videoElement.addEventListener("loadedmetadata", onDimensionsLoaded, { signal });
 
-    // Sync model time from video during playback (event-driven, not polled).
-    // currentTime can be non-finite (e.g. while probing an unknown WebM
-    // duration by seeking to the end); the Property range rejects Infinity,
-    // so only accept finite times.
-    const onTimeUpdate = () => {
-      if (!this.playbackControlsNode.scrubbing && Number.isFinite(this.videoElement.currentTime)) {
-        model.playback.currentTimeProperty.value = this.videoElement.currentTime;
-      }
-    };
-    this.videoElement.addEventListener("timeupdate", onTimeUpdate, { signal });
-
-    // ── Sync video element from model time (model → video) ─────────────────
-    // Every writer of currentTimeProperty used to be responsible for also
-    // assigning videoElement.currentTime itself.  Call sites that skip that
-    // (data-table row click) left the model clock moving while the displayed
-    // frame stayed put.  This single listener makes the sync structural.
-    //
-    // Two guards keep it from fighting the other direction of the loop:
-    //   - `scrubbing`: pointer drags are already synced in PlaybackControlsNode.
-    //   - half-frame deadband: during playback onTimeUpdate writes the video's
-    //     own time into the model, which lands back here; seeking the element
-    //     to the time it already holds would stutter playback.
-    const syncVideoFromModelTime = (time: number) => {
-      if (this.playbackControlsNode.scrubbing || !Number.isFinite(time)) {
-        return;
-      }
-      const halfFrame = model.playback.frameDurationProperty.value / 2;
-      if (Math.abs(this.videoElement.currentTime - time) < halfFrame) {
-        return;
-      }
-      this.videoElement.currentTime = time;
-    };
-    model.playback.currentTimeProperty.lazyLink(syncVideoFromModelTime);
-
     // ── Apply video transform (translate + uniform scale) ────────────────
     const videoTransformListener = (matrix: import("scenerystack/dot").Matrix3) => {
       this.videoContentLayer.matrix = matrix;
@@ -427,7 +461,7 @@ export class VideoPlayerNode extends Node {
       keys: ["home"],
       fire: () => {
         if (model.playback.videoLoadedProperty.value) {
-          this.rewindToStart();
+          model.playback.seekToStart();
         }
       },
     });
@@ -444,7 +478,11 @@ export class VideoPlayerNode extends Node {
       model.playback.playbackRateProperty.unlink(playbackRateListener);
       model.playback.videoTransformProperty.unlink(videoTransformListener);
       model.playback.panelSizeScaleProperty.unlink(panelSizeScaleListener);
-      model.playback.currentTimeProperty.unlink(syncVideoFromModelTime);
+      model.playback.currentTimeProperty.unlink(onModelTime);
+      model.playback.frameRateProperty.unlink(syncVideoFromModel);
+      if (hasFrameCallback) {
+        this.videoElement.cancelVideoFrameCallback(frameCallbackId);
+      }
       a11yStrings.videoPlayerStringProperty.unlink(videoAriaLabelListener);
       // Release the media: stop playback and detach any source, so the
       // element drops its decoder and network resources.
@@ -498,21 +536,18 @@ export class VideoPlayerNode extends Node {
     this.videoElement.load();
   }
 
-  /** Pause playback and seek to the very beginning of the video. */
-  private rewindToStart(): void {
-    this.playback.seekToStart();
-    this.videoElement.currentTime = 0;
-  }
-
-  /** Pause playback and advance by exactly one frame. */
-  private stepForward(): void {
-    this.seekByFrames(1);
-  }
-
-  private seekByFrames(direction: number): void {
-    this.playback.seekByFrames(direction);
-    // Sync the DOM element to the model's new time so the video frame updates immediately.
-    this.videoElement.currentTime = this.playback.currentTimeProperty.value;
+  /** Resolves once the video element shows the frame it was last asked to seek to. */
+  private waitForSeek(): Promise<void> {
+    if (!this.videoElement.seeking) {
+      return Promise.resolve();
+    }
+    const { promise, resolve } = Promise.withResolvers<void>();
+    // "emptied" and "error": the seek will never finish; the caller rechecks its state.
+    const controller = new AbortController();
+    for (const type of ["seeked", "emptied", "error"]) {
+      this.videoElement.addEventListener(type, () => resolve(), { signal: controller.signal });
+    }
+    return promise.finally(() => controller.abort());
   }
 
   private loadUrl(url: string): void {

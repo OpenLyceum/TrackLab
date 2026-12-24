@@ -5,8 +5,7 @@
  * live preview, recording controls, and frame rate configuration.
  */
 
-import type { NumberProperty } from "scenerystack/axon";
-import { Property } from "scenerystack/axon";
+import { NumberProperty, Property } from "scenerystack/axon";
 import { roundSymmetric } from "scenerystack/dot";
 import { Shape } from "scenerystack/kite";
 import { type Color, DOM, HBox, Node, Path, Text, VBox } from "scenerystack/scenery";
@@ -18,8 +17,8 @@ import { createTrackLabButton } from "../../TrackLabButton.js";
 import TrackLabColors from "../../TrackLabColors.js";
 import { WEBCAM_PREVIEW_HEIGHT, WEBCAM_PREVIEW_WIDTH } from "../../TrackLabConstants.js";
 import TrackLabNamespace from "../../TrackLabNamespace.js";
-import { estimateVideoFrameRate, type FPSEstimate, fixWebmDuration, WebcamRecorder } from "../../webcam.js";
-import { FRAME_RATE_RANGE } from "../model/TrackLabModel.js";
+import { estimateVideoFrameRate, type FPSEstimate, probeVideoDuration, WebcamRecorder } from "../../webcam.js";
+import { DEFAULT_FRAME_RATE, FRAME_RATE_RANGE } from "../model/TrackLabModel.js";
 
 const FONT = new PhetFont(14);
 const SMALL_FONT = new PhetFont(12);
@@ -43,10 +42,8 @@ const SECONDS_PER_MINUTE = 60; // conversion factor for mm:ss timer formatting
 
 /** Configuration passed to WebcamPanel at construction time. */
 type WebcamPanelOptions = {
-  /** Writable frame-rate property; updated with the detected FPS after recording. */
-  frameRateProperty: NumberProperty;
-  /** Called with the recorded blob and its duration when the user confirms the video. */
-  onVideoReady: (blob: Blob, duration: number) => void;
+  /** Called with the recorded blob, its duration and its frame rate when the user confirms the video. */
+  onVideoReady: (blob: Blob, duration: number, fps: number) => void;
   /** Called when the user dismisses the panel without confirming a recording. */
   onCancel: () => void;
 };
@@ -71,7 +68,9 @@ export class WebcamPanel extends Node {
   private readonly fpsEstimateText: Text;
   private readonly previewLayer: Node;
   private readonly reviewLayer: Node;
-  private readonly frameRateProperty: NumberProperty;
+  // Frame rate of the recording under review. Separate from the playback rate, which
+  // belongs to the video already open: writing that one would renumber its tracks.
+  private readonly frameRateProperty = new NumberProperty(DEFAULT_FRAME_RATE, { range: FRAME_RATE_RANGE });
 
   private recordedBlob: Blob | null = null;
   private timerInterval: ReturnType<typeof setInterval> | null = null;
@@ -83,7 +82,6 @@ export class WebcamPanel extends Node {
 
   public constructor(options: WebcamPanelOptions) {
     super();
-    this.frameRateProperty = options.frameRateProperty;
     this.webcamStrings = StringManager.getInstance().getWebcamStrings();
 
     // ── Camera select ─────────────────────────────────────────────────────
@@ -286,7 +284,7 @@ export class WebcamPanel extends Node {
   private readonly _startButton: ReturnType<typeof createTrackLabButton>;
   /**
    * Disposed with the panel: its buttons, icons and labels link to sim-lifetime string
-   * and accessible-name Properties, the fps picker to frameRateProperty, and
+   * and accessible-name Properties, and
    * Panel.dispose() does not dispose its content.
    */
   private readonly panelContent: Node;
@@ -406,7 +404,12 @@ export class WebcamPanel extends Node {
     const stream = this.recorder.getStream();
     const streamFps = stream ? this.recorder.getFrameRate() : null;
 
-    this.recordedBlob = await this.recorder.stopRecording();
+    const requestId = this.openRequestId;
+    const blob = await this.recorder.stopRecording();
+    if (requestId !== this.openRequestId) {
+      return; // closed or reset while the recorder was finishing
+    }
+    this.recordedBlob = blob;
     this.recorder.stopPreview(); // This stops all tracks - stream settings now invalid!
 
     this.previewLayer.visible = false;
@@ -426,10 +429,13 @@ export class WebcamPanel extends Node {
       } else {
         // Fallback to empirical measurement from the recorded video
         this.fpsEstimate = await estimateVideoFrameRate(this.reviewElement, null);
+        if (requestId !== this.openRequestId) {
+          return;
+        }
       }
       this.updateFPSEstimateDisplay();
       // Set the estimated FPS as the initial value
-      this.frameRateProperty.value = this.fpsEstimate.fps;
+      this.frameRateProperty.value = FRAME_RATE_RANGE.constrainValue(this.fpsEstimate.fps);
     } catch (_error) {
       this.fpsEstimateText.string = "";
     }
@@ -448,27 +454,26 @@ export class WebcamPanel extends Node {
     }
   }
 
-  private async useVideo(cb: (blob: Blob, duration: number) => void): Promise<void> {
+  private async useVideo(cb: WebcamPanelOptions["onVideoReady"]): Promise<void> {
     if (!this.recordedBlob) {
       return;
     }
     this.setStatus(this.webcamStrings.fixingMetadataStringProperty.value);
 
-    let blob = this.recordedBlob;
+    const blob = this.recordedBlob;
+    const requestId = this.openRequestId;
     let duration = 0;
-
-    if (blob.type.includes("webm")) {
-      try {
-        const fixed = await fixWebmDuration(blob);
-        blob = fixed.blob;
-        duration = fixed.duration;
-      } catch {
-        this.clearStatus(); // Metadata fix failed; continue with raw blob and unknown duration
-      }
+    try {
+      duration = await probeVideoDuration(blob);
+    } catch {
+      this.clearStatus(); // continue with an unknown duration
+    }
+    if (requestId !== this.openRequestId) {
+      return; // closed or reset in the meantime
     }
 
     this.cleanup();
-    cb(blob, duration);
+    cb(blob, duration, this.frameRateProperty.value);
   }
 
   private updateFPSEstimateDisplay(): void {
@@ -525,6 +530,7 @@ export class WebcamPanel extends Node {
     TrackLabColors.videoBackgroundColorProperty.unlink(this.videoBackgroundListener);
     this.webcamStrings.cameraStringProperty.unlink(this.cameraAriaLabelListener);
     this.panelContent.disposeSubtree();
+    this.frameRateProperty.dispose();
     super.dispose();
   }
 }

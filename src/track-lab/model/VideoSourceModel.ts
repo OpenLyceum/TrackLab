@@ -10,7 +10,7 @@
 import { BooleanProperty, Property } from "scenerystack/axon";
 import TrackLabNamespace from "../../TrackLabNamespace.js";
 import { extractVideoFileMetadata } from "../../webcam.js";
-import { DEFAULT_FRAME_RATE } from "./VideoPlaybackModel.js";
+import { DEFAULT_FRAME_RATE, FRAME_RATE_RANGE } from "./VideoPlaybackModel.js";
 
 // ── Webcam recording entry ────────────────────────────────────────────────
 export type WebcamRecording = {
@@ -30,8 +30,8 @@ export type UploadedVideo = {
   name: string;
   duration: number;
   fps: number;
-  /** Actual frame count from countWebmFrames / getAnimatedWebPInfo, or undefined if unknown. */
-  frameCount?: number;
+  /** Time of each frame as read from the file, or null when the file does not list them. */
+  frameTimes: readonly number[] | null;
   timestamp: number;
 };
 
@@ -42,7 +42,8 @@ export type UploadedVideo = {
  */
 export class VideoSourceModel {
   // True when the active video is user-provided (webcam recording or upload);
-  // false for bundled sample videos. Controls FPS editing and download button.
+  // false for bundled sample videos. Controls the download button and, for videos whose
+  // frame times are unknown, the frame-rate picker.
   public readonly isUserVideoProperty = new BooleanProperty(false);
 
   // ── Webcam recordings storage ──────────────────────────────────────────
@@ -53,6 +54,9 @@ export class VideoSourceModel {
   // ── Uploaded videos storage ────────────────────────────────────────────
   public readonly uploadedVideosProperty = new Property<readonly UploadedVideo[]>([]);
   private nextUploadNumber = 1;
+
+  // Bumped by reset() so that an upload still being read is dropped, not added afterwards.
+  private resetCount = 0;
 
   public addWebcamRecording(blob: Blob, duration: number, fps: number): WebcamRecording {
     const num = this.nextRecordingNumber;
@@ -74,7 +78,7 @@ export class VideoSourceModel {
     name: string,
     duration: number,
     fps = DEFAULT_FRAME_RATE,
-    frameCount?: number,
+    frameTimes: readonly number[] | null = null,
   ): UploadedVideo {
     const num = this.nextUploadNumber;
     this.nextUploadNumber++;
@@ -85,7 +89,7 @@ export class VideoSourceModel {
       name,
       duration,
       fps,
-      ...(frameCount !== undefined ? { frameCount } : {}),
+      frameTimes,
       timestamp: Date.now(),
     };
     this.uploadedVideosProperty.value = [...this.uploadedVideosProperty.value, upload];
@@ -94,16 +98,28 @@ export class VideoSourceModel {
 
   /**
    * Extract metadata from an uploaded file and add it to the uploads list.
-   * Handles animated WebP, WebM, and generic video formats.
+   * Resolves to null if reset() was called in the meantime, and rejects if the
+   * browser cannot play the file.
    * The view is responsible for creating a blob URL and loading it into the
    * video element after receiving the returned UploadedVideo.
    */
-  public async addUploadedVideoFromFile(file: File): Promise<UploadedVideo> {
+  public async addUploadedVideoFromFile(file: File): Promise<UploadedVideo | null> {
+    const { resetCount } = this;
     const meta = await extractVideoFileMetadata(file, DEFAULT_FRAME_RATE);
-    return this.addUploadedVideo(file, file.name, meta.duration, meta.fps, meta.frameCount);
+    if (resetCount !== this.resetCount) {
+      return null;
+    }
+    return this.addUploadedVideo(
+      file,
+      file.name,
+      meta.duration,
+      FRAME_RATE_RANGE.constrainValue(meta.fps),
+      meta.frameTimes,
+    );
   }
 
   public reset(): void {
+    this.resetCount++;
     this.isUserVideoProperty.reset();
     this.webcamRecordingsProperty.value = [];
     this.currentWebcamBlobProperty.value = null;

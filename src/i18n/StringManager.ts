@@ -124,6 +124,9 @@ export class StringManager {
     stepBackwardStringProperty: ReadOnlyProperty<string>;
     stepForwardStringProperty: ReadOnlyProperty<string>;
     rewindToStartStringProperty: ReadOnlyProperty<string>;
+    moveCrosshairStringProperty: ReadOnlyProperty<string>;
+    moveCrosshairFineStringProperty: ReadOnlyProperty<string>;
+    recordPointStringProperty: ReadOnlyProperty<string>;
     erasePointStringProperty: ReadOnlyProperty<string>;
     resetZoomStringProperty: ReadOnlyProperty<string>;
     zoomInOutStringProperty: ReadOnlyProperty<string>;
@@ -139,6 +142,9 @@ export class StringManager {
       stepBackwardStringProperty: stringProperties.keyboardShortcuts.stepBackwardStringProperty,
       stepForwardStringProperty: stringProperties.keyboardShortcuts.stepForwardStringProperty,
       rewindToStartStringProperty: stringProperties.keyboardShortcuts.rewindToStartStringProperty,
+      moveCrosshairStringProperty: stringProperties.keyboardShortcuts.moveCrosshairStringProperty,
+      moveCrosshairFineStringProperty: stringProperties.keyboardShortcuts.moveCrosshairFineStringProperty,
+      recordPointStringProperty: stringProperties.keyboardShortcuts.recordPointStringProperty,
       erasePointStringProperty: stringProperties.keyboardShortcuts.erasePointStringProperty,
       resetZoomStringProperty: stringProperties.keyboardShortcuts.resetZoomStringProperty,
       zoomInOutStringProperty: stringProperties.keyboardShortcuts.zoomInOutStringProperty,
@@ -277,12 +283,14 @@ export class StringManager {
     videoTrackingAreaStringProperty: ReadOnlyProperty<string>;
     trackingInitFailedStringProperty: ReadOnlyProperty<string>;
     framesTrackedStringProperty: ReadOnlyProperty<string>;
+    trackLimitStringProperty: ReadOnlyProperty<string>;
   } {
     return {
       dragToSelectStringProperty: stringProperties.autoTracker.dragToSelectStringProperty,
       videoTrackingAreaStringProperty: stringProperties.autoTracker.videoTrackingAreaStringProperty,
       trackingInitFailedStringProperty: stringProperties.autoTracker.trackingInitFailedStringProperty,
       framesTrackedStringProperty: stringProperties.autoTracker.framesTrackedStringProperty,
+      trackLimitStringProperty: stringProperties.autoTracker.trackLimitStringProperty,
     };
   }
 

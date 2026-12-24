@@ -17,15 +17,16 @@
  *                                            (coordinate system, calibration, tape, angle)
  *  • BasicActionsKeyboardHelpSection       — Tab, press buttons, toggle checkboxes,
  *                                            Reset All, Escape
- *  • Digitizing                            — Delete/Backspace on the digitizing overlay
- *                                            (hand-written: the binding is a plain
- *                                            KeyboardListener, not HotkeyData-backed)
+ *  • Digitizing                            — Arrows, Enter/Space and Delete/Backspace on
+ *                                            the digitizing overlay (hand-written: the
+ *                                            bindings are not HotkeyData-backed)
  */
 
 import {
   ArrowKeyIconDisplay,
   BasicActionsKeyboardHelpSection,
   ComboBoxKeyboardHelpSection,
+  KeyboardHelpIconFactory,
   KeyboardHelpSection,
   KeyboardHelpSectionRow,
   MoveDraggableItemsKeyboardHelpSection,
@@ -48,9 +49,21 @@ export class TrackLabKeyboardHelpContent extends TwoColumnKeyboardHelpContent {
         new SliderControlsKeyboardHelpSection({
           arrowKeyIconDisplay: ArrowKeyIconDisplay.LEFT_RIGHT,
         }),
-        // Erases the active track's point at the current frame, matching the
-        // eraser button in the playback controls.
+        // The crosshair on the digitizing overlay. Erase removes the active track's
+        // point at the current frame, like the eraser button in the playback controls.
         new KeyboardHelpSection(shortcutStrings.digitizingStringProperty, [
+          KeyboardHelpSectionRow.labelWithIcon(
+            shortcutStrings.moveCrosshairStringProperty,
+            KeyboardHelpIconFactory.arrowOrWasdKeysRowIcon(),
+          ),
+          KeyboardHelpSectionRow.labelWithIcon(
+            shortcutStrings.moveCrosshairFineStringProperty,
+            KeyboardHelpIconFactory.shiftPlusIcon(KeyboardHelpIconFactory.arrowOrWasdKeysRowIcon()),
+          ),
+          KeyboardHelpSectionRow.labelWithIcon(
+            shortcutStrings.recordPointStringProperty,
+            KeyboardHelpIconFactory.spaceOrEnter(),
+          ),
           KeyboardHelpSectionRow.labelWithIconList(shortcutStrings.erasePointStringProperty, [
             TextKeyNode.delete(),
             TextKeyNode.backspace(),

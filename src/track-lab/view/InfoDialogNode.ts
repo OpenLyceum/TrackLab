@@ -230,6 +230,8 @@ function makeSeparator(): Node {
  * the internal close button hides it again.
  */
 export class InfoDialogNode extends Node {
+  private readonly showFirstTab: () => void;
+
   public constructor() {
     super({ visible: false });
 
@@ -344,6 +346,8 @@ export class InfoDialogNode extends Node {
       tab2Underline.visible = index === 1;
     };
 
+    this.showFirstTab = () => switchToTab(0);
+
     tab1Button.addInputListener(new FireListener({ fire: () => switchToTab(0), tandem: Tandem.OPT_OUT }));
     tab2Button.addInputListener(new FireListener({ fire: () => switchToTab(1), tandem: Tandem.OPT_OUT }));
 
@@ -363,6 +367,12 @@ export class InfoDialogNode extends Node {
     });
 
     this.addChild(panel);
+  }
+
+  /** Close the dialog and go back to the first tab. */
+  public reset(): void {
+    this.visible = false;
+    this.showFirstTab();
   }
 }
 

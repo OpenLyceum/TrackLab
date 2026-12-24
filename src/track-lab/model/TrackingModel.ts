@@ -255,14 +255,18 @@ export class TrackingModel {
   /**
    * Create a new track and immediately make it the active track.
    * Does nothing if the track limit or symbol limit has been reached.
+   * Returns whether a track was added.
    */
-  public addTrackAndActivate(): void {
+  public addTrackAndActivate(): boolean {
+    const previousCount = this.tracksProperty.value.length;
     this.addTrack();
     const tracks = this.tracksProperty.value;
     const newest = tracks.at(-1);
-    if (newest) {
-      this.activeTrackIdProperty.value = newest.id;
+    if (!newest || tracks.length === previousCount) {
+      return false;
     }
+    this.activeTrackIdProperty.value = newest.id;
+    return true;
   }
 
   /**

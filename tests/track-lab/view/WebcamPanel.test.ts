@@ -1,6 +1,5 @@
-import { NumberProperty } from "scenerystack/axon";
+import type { NumberProperty } from "scenerystack/axon";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NTSC_FRAME_RATE } from "../../../src/track-lab/model/VideoPlaybackModel.js";
 import { WebcamPanel } from "../../../src/track-lab/view/WebcamPanel.js";
 
 describe("WebcamPanel open", () => {
@@ -18,7 +17,6 @@ describe("WebcamPanel open", () => {
     });
     const onCancel = vi.fn();
     const panel = new WebcamPanel({
-      frameRateProperty: new NumberProperty(30),
       onVideoReady: vi.fn(),
       onCancel,
     });
@@ -34,17 +32,32 @@ describe("WebcamPanel open", () => {
     panel.dispose();
   });
 
-  it("handles fractional NTSC frame rates (29.97 fps) on the shared frameRateProperty", () => {
-    const frameRateProperty = new NumberProperty(30);
-    const panel = new WebcamPanel({
-      frameRateProperty,
-      onVideoReady: vi.fn(),
-      onCancel: vi.fn(),
-    });
-    expect(() => {
-      frameRateProperty.value = NTSC_FRAME_RATE;
-    }).not.toThrow();
-    expect(frameRateProperty.value).toBe(NTSC_FRAME_RATE);
+  it("reports its own frame rate and never keeps a closed recording", async () => {
+    const onVideoReady = vi.fn();
+    const panel = new WebcamPanel({ onVideoReady, onCancel: vi.fn() });
+    const internals = panel as unknown as {
+      recordedBlob: Blob | null;
+      frameRateProperty: NumberProperty;
+      useVideo: (cb: typeof onVideoReady) => Promise<void>;
+    };
+    const video = document.createElement("video");
+    vi.spyOn(document, "createElement").mockReturnValue(video);
+    vi.spyOn(video, "duration", "get").mockReturnValue(4);
+
+    const blob = new Blob(["recording"]);
+    internals.recordedBlob = blob;
+    internals.frameRateProperty.value = 15;
+    const accepted = internals.useVideo(onVideoReady);
+    video.dispatchEvent(new Event("loadedmetadata"));
+    await accepted;
+    expect(onVideoReady).toHaveBeenCalledExactlyOnceWith(blob, 4, 15);
+
+    internals.recordedBlob = blob;
+    const closed = internals.useVideo(onVideoReady);
+    panel.cleanup();
+    video.dispatchEvent(new Event("loadedmetadata"));
+    await closed;
+    expect(onVideoReady).toHaveBeenCalledOnce();
     panel.dispose();
   });
 });

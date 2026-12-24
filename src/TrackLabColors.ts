@@ -291,6 +291,11 @@ const TrackLabColors = {
     default: new Color(232, 119, 34),
     projector: new Color(214, 100, 20),
   }),
+  // Ring inside the table row that has keyboard focus.
+  tableFocusRingProperty: new ProfileColorProperty(TrackLabNamespace, "tableFocusRing", {
+    default: new Color(0, 90, 200),
+    projector: new Color(0, 90, 200),
+  }),
   exportButtonProperty: new ProfileColorProperty(TrackLabNamespace, "exportButton", {
     default: new Color(76, 175, 80),
     projector: new Color(60, 150, 65),

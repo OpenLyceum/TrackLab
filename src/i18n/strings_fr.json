@@ -50,6 +50,9 @@
     "stepBackward": "Reculer d'un pas",
     "stepForward": "Avancer d'un pas",
     "rewindToStart": "Revenir au début",
+    "moveCrosshair": "Déplacer le réticule",
+    "moveCrosshairFine": "Déplacer le réticule par petits pas",
+    "recordPoint": "Enregistrer le point sous le réticule",
     "erasePoint": "Effacer le point à l'image actuelle",
     "resetZoom": "Réinitialiser le zoom",
     "zoomInOut": "Zoom avant/arrière",
@@ -59,7 +62,8 @@
     "dragToSelect": "Faire glisser sur la vidéo pour sélectionner l'objet à suivre",
     "videoTrackingArea": "Zone de suivi vidéo — faire glisser pour sélectionner l'objet à suivre",
     "trackingInitFailed": "Échec de l'initialisation du suivi. Réessayez.",
-    "framesTracked": "● {{count}} images"
+    "framesTracked": "● {{count}} images",
+    "trackLimit": "Impossible d’ajouter une piste. Sélectionnez une piste pour la continuer."
   },
   "calibration": {
     "pointsTooClose": "Points trop proches — les écarter pour calibrer",
@@ -151,9 +155,9 @@
     "addTrackTitle": "4. Ajouter une piste",
     "addTrackBody": "Dans le panneau Pistes, cliquez sur « + Ajouter une piste » pour créer une nouvelle piste étiquetée A, B, C, …",
     "digitizeTitle": "5. Numériser image par image",
-    "digitizeBody": "Sélectionnez une piste et cliquez sur la position de l’objet dans la vidéo. Activez la Loupe pour plus de précision. La vidéo avance automatiquement d’une image après chaque clic. Cliquez à nouveau sur la même image pour déplacer un point, ou appuyez sur Suppr pour l’effacer.",
+    "digitizeBody": "Sélectionnez une piste et cliquez sur la position de l’objet dans la vidéo. Activez la Loupe pour plus de précision. La vidéo avance automatiquement d’une image après chaque clic. Cliquez à nouveau sur la même image pour déplacer un point, ou appuyez sur Suppr pour l’effacer. Sur un écran tactile, faites glisser le doigt jusqu’à ce que le réticule soit sur l’objet, puis relevez-le.",
     "autoTrackTitle": "Suivi automatique",
-    "autoTrackBody": "Activez le Suivi automatique dans le panneau de contrôle, puis faites glisser un cadre de sélection autour de l’objet. TrackLab le suivra automatiquement sur les images restantes.",
+    "autoTrackBody": "Activez le Suivi automatique dans le panneau de contrôle, puis faites glisser un cadre de sélection autour de l’objet. TrackLab parcourt les images restantes et enregistre l’objet dans chacune. Les points vont à la piste sélectionnée, ou à une nouvelle piste si aucune ne l’est.",
     "measuringTapeTitle": "Ruban de mesure",
     "measuringTapeBody": "Activez le Ruban de mesure depuis le panneau de contrôle. Faites glisser les deux extrémités pour mesurer des distances réelles n’importe où sur la vidéo.",
     "angleToolTitle": "Rapporteur",
@@ -161,7 +165,7 @@
     "kinematicsGraphTitle": "Graphique cinématique",
     "kinematicsGraphBody": "Le graphique configurable trace deux grandeurs l’une par rapport à l’autre. Choisissez parmi la position, la vitesse, l’accélération, la rapidité ou le temps sur chaque axe.",
     "dataTableTitle": "Tableau de données",
-    "dataTableBody": "Tous les points numérisés apparaissent dans un tableau affichant l’image, le temps et la position. Cliquez sur le bouton CSV pour télécharger vos données."
+    "dataTableBody": "Tous les points numérisés apparaissent dans un tableau affichant l’image, le temps et la position. Cliquez sur le bouton CSV pour télécharger vos données. Cliquez sur une ligne pour aller à son image."
   },
   "a11y": {
     "sim": {
@@ -170,7 +174,8 @@
       "videoPlayer": "Lecteur vidéo",
       "videoScrubber": "Ligne de temps vidéo — glisser pour naviguer",
       "rewindToStart": "Revenir au début",
-      "digitizingArea": "Zone de numérisation vidéo — cliquer pour enregistrer la position de la piste active, ou appuyer sur Suppr pour effacer le point de cette image",
+      "digitizingArea": "Zone de numérisation vidéo",
+      "digitizingHelp": "Cliquez sur l’objet pour enregistrer sa position sur la piste active. Au clavier, déplacez le réticule avec les touches fléchées, maintenez Maj pour des pas plus petits, puis appuyez sur Entrée ou Espace pour enregistrer. Appuyez sur Suppr pour effacer le point de cette image.",
       "digitizeTrack": "Numériser la piste {{symbol}}",
       "removeTrack": "Supprimer la piste {{symbol}}",
       "erasePoint": "Effacer le point numérisé à l'image actuelle",
@@ -232,7 +237,8 @@
         "calibrationHidden": "Outil de calibration masqué.",
         "trackAddedPattern": "Piste {{symbol}} ajoutée.",
         "trackRemovedPattern": "Piste {{symbol}} supprimée.",
-        "pointRecordedPattern": "Point enregistré pour la piste {{symbol}} à l'image {{frame}}."
+        "pointRecordedPattern": "Point enregistré pour la piste {{symbol}} à l'image {{frame}}.",
+        "crosshairPositionPattern": "Réticule à x = {{x}}, y = {{y}} {{unit}}."
       }
     }
   },

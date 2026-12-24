@@ -5,8 +5,7 @@
  * accessing the webcam recording dialog.
  */
 
-import type { NumberProperty, TProperty, TReadOnlyProperty } from "scenerystack/axon";
-import { Property } from "scenerystack/axon";
+import { DerivedProperty, Property, type TReadOnlyProperty } from "scenerystack/axon";
 import { Dimension2, roundSymmetric } from "scenerystack/dot";
 import { HBox, type Node, Path, Text } from "scenerystack/scenery";
 import { CameraButton, PhetFont } from "scenerystack/scenery-phet";
@@ -17,6 +16,7 @@ import {
   type ComboBoxItem,
   eyeSlashSolidShape,
   eyeSolidShape,
+  NumberPicker,
 } from "scenerystack/sun";
 import { Tandem } from "scenerystack/tandem";
 import { StringManager } from "../../i18n/StringManager.js";
@@ -30,12 +30,15 @@ import {
   TOUCH_AREA_DILATION,
 } from "../../TrackLabConstants.js";
 import TrackLabNamespace from "../../TrackLabNamespace.js";
+import { getSampleFrameTimes } from "../model/sampleFrameTimes.js";
 import {
   DEFAULT_FRAME_RATE,
+  FRAME_RATE_RANGE,
   NTSC_FRAME_RATE,
   type UploadedVideo,
   type WebcamRecording,
 } from "../model/TrackLabModel.js";
+import type { VideoPlaybackModel } from "../model/VideoPlaybackModel.js";
 import type { VideoSourceModel } from "../model/VideoSourceModel.js";
 import { WebcamPanel } from "./WebcamPanel.js";
 
@@ -47,12 +50,14 @@ import { WebcamPanel } from "./WebcamPanel.js";
 export type VideoSourceActivation = {
   activateRecording: (recording: WebcamRecording) => void;
   activateUpload: (upload: UploadedVideo) => void;
-  activateBundledVideo: (frameCount: number, fps: number) => void;
+  activateBundledVideo: (frameCount: number, fps: number, frameTimes: readonly number[] | null) => void;
 };
 
 const LABEL_FONT = new PhetFont(14);
 const HEADER_FONT = new PhetFont({ size: 12, style: "italic" });
 const CONTROLS_SPACING = 12;
+const FPS_LABEL_SPACING = 6;
+const FPS_PICKER_SCALE = 0.8;
 const HEADER_VALUE_PREFIX = "__header:";
 const LABEL_MAX_NAME_LENGTH = 25; // max chars before truncating upload filenames
 
@@ -86,7 +91,7 @@ type VideoFile = {
 };
 
 export type VideoSelectedCallback = (url: string) => void;
-export type WebcamReadyCallback = (blob: Blob, duration: number) => void;
+export type WebcamReadyCallback = (blob: Blob) => void;
 
 /**
  * Video source selection controls: combo box for bundled videos (with optional
@@ -97,16 +102,17 @@ export class VideoSourceControlNode extends HBox {
   public readonly webcamPanel: WebcamPanel;
   private readonly selectedVideoProperty: Property<string | null>;
   private lastLoadedValue: string | null = null;
+  private headerRevertTimeout: ReturnType<typeof setTimeout> | null = null;
   private readonly disposeVideoSourceControl: () => void;
 
   public constructor(
     sources: VideoSourceModel,
-    isPlayingProperty: TProperty<boolean>,
+    playback: VideoPlaybackModel,
     activation: VideoSourceActivation,
-    frameRateProperty: NumberProperty,
     listParent: Node,
     onVideoSelected: VideoSelectedCallback,
     onWebcamReady: WebcamReadyCallback,
+    onLoadFailed: () => void,
     videoContentVisibleProperty: Property<boolean>,
     videoLoadedProperty: TReadOnlyProperty<boolean>,
   ) {
@@ -211,16 +217,16 @@ export class VideoSourceControlNode extends HBox {
     // This is the single canonical place where a video source is activated.
     // Each branch calls a model method that sets all affected properties
     // atomically, preventing subscribers from seeing intermediate states.
-    // A pending header revert is cancelled on dispose, so it cannot write to a
-    // disposed Property.
-    let headerRevertTimeout: ReturnType<typeof setTimeout> | null = null;
+    // A pending revert is cancelled on reset and dispose, so it cannot write a
+    // stale value or write to a disposed Property.
     selectedVideoProperty.lazyLink((value) => {
-      // Revert section-header selections (defer to avoid Property reentry)
-      if (value?.startsWith(HEADER_VALUE_PREFIX)) {
+      // Section headers and the placeholder are not videos: go back to the open one
+      // (deferred to avoid Property reentry)
+      if (value === null ? this.lastLoadedValue !== null : value.startsWith(HEADER_VALUE_PREFIX)) {
         const revertTo = this.lastLoadedValue;
         // biome-ignore lint/plugin/no-native-timer: async host/hardware delay (not sim step)
-        headerRevertTimeout = setTimeout(() => {
-          headerRevertTimeout = null;
+        this.headerRevertTimeout = setTimeout(() => {
+          this.headerRevertTimeout = null;
           selectedVideoProperty.value = revertTo;
         }, 0);
         return;
@@ -240,7 +246,7 @@ export class VideoSourceControlNode extends HBox {
       if (recording) {
         this.lastLoadedValue = value;
         activation.activateRecording(recording);
-        onWebcamReady(recording.blob, recording.duration);
+        onWebcamReady(recording.blob);
         return;
       }
 
@@ -249,7 +255,7 @@ export class VideoSourceControlNode extends HBox {
       if (upload) {
         this.lastLoadedValue = value;
         activation.activateUpload(upload);
-        onWebcamReady(upload.blob, upload.duration);
+        onWebcamReady(upload.blob);
         return;
       }
 
@@ -257,7 +263,7 @@ export class VideoSourceControlNode extends HBox {
       const videoInfo = VIDEO_FILES.find((v) => v.filename === value);
       if (videoInfo) {
         this.lastLoadedValue = value;
-        activation.activateBundledVideo(videoInfo.frameCount, videoInfo.fps);
+        activation.activateBundledVideo(videoInfo.frameCount, videoInfo.fps, getSampleFrameTimes(videoInfo.filename));
         onVideoSelected(`./videos/${value}`);
       }
     });
@@ -414,10 +420,33 @@ export class VideoSourceControlNode extends HBox {
     };
     sources.isUserVideoProperty.link(isUserVideoListener);
 
+    // ── Frame rate picker ─────────────────────────────────────────────────
+    // Only for user videos that do not list their frame times: for the others the
+    // rate is known, and changing it could only do harm.
+    const fpsLabel = new Text(uiStrings.fpsStringProperty, {
+      font: LABEL_FONT,
+      fill: TrackLabColors.textOnDarkProperty,
+    });
+    const fpsPicker = new NumberPicker(playback.frameRateProperty, new Property(FRAME_RATE_RANGE), {
+      font: LABEL_FONT,
+      scale: FPS_PICKER_SCALE,
+      accessibleName: StringManager.getInstance().getVideoStrings().frameRateStringProperty,
+      tandem: Tandem.OPT_OUT,
+    });
+    const fpsVisibleProperty = new DerivedProperty(
+      [sources.isUserVideoProperty, playback.frameTimesProperty, videoLoadedProperty],
+      (isUserVideo, frameTimes, loaded) => isUserVideo && loaded && frameTimes === null,
+    );
+    const fpsControl = new HBox({
+      children: [fpsLabel, fpsPicker],
+      spacing: FPS_LABEL_SPACING,
+      visibleProperty: fpsVisibleProperty,
+    });
+
     // ── Upload button (opens file picker for local video files) ───────────
     const fileInput = document.createElement("input");
     fileInput.type = "file";
-    fileInput.accept = "video/*,image/webp";
+    fileInput.accept = "video/*";
     fileInput.style.display = "none";
     document.body.appendChild(fileInput);
 
@@ -434,10 +463,17 @@ export class VideoSourceControlNode extends HBox {
         // Reset so selecting the same file again still triggers "change"
         fileInput.value = "";
 
-        // Delegate metadata extraction (animated WebP frame counting, WebM frame
-        // counting + duration fix, generic duration probing) to the model layer.
-        const upload = await sources.addUploadedVideoFromFile(file);
-        if (this.isDisposed) {
+        let upload: UploadedVideo | null;
+        try {
+          upload = await sources.addUploadedVideoFromFile(file);
+        } catch {
+          if (!this.isDisposed) {
+            onLoadFailed();
+          }
+          return;
+        }
+        // Null when Reset All was pressed while the file was being read.
+        if (!upload || this.isDisposed) {
           return;
         }
         // Setting selectedVideoProperty triggers the lazyLink which calls
@@ -450,18 +486,17 @@ export class VideoSourceControlNode extends HBox {
     const uploadButton = createTrackLabButton(makeUploadIcon(), {
       accessibleName: videoSourceStrings.openVideoFileStringProperty,
       listener: () => {
-        isPlayingProperty.value = false;
+        playback.isPlayingProperty.value = false;
         fileInput.click();
       },
     });
 
     // ── Webcam panel and button ───────────────────────────────────────────
     this.webcamPanel = new WebcamPanel({
-      frameRateProperty: frameRateProperty,
-      onVideoReady: (blob, duration) => {
+      onVideoReady: (blob, duration, fps) => {
         this.webcamPanel.visible = false;
         // Store the recording in the model (this triggers a ComboBox rebuild).
-        const recording = sources.addWebcamRecording(blob, duration, frameRateProperty.value);
+        const recording = sources.addWebcamRecording(blob, duration, fps);
         // Setting selectedVideoProperty triggers the lazyLink which calls
         // activation.activateRecording(recording) and onWebcamReady atomically.
         selectedVideoProperty.value = recording.id;
@@ -485,7 +520,7 @@ export class VideoSourceControlNode extends HBox {
       tandem: Tandem.OPT_OUT,
       accessibleName: videoSourceStrings.recordWebcamStringProperty,
       listener: async () => {
-        isPlayingProperty.value = false;
+        playback.isPlayingProperty.value = false;
         this.webcamPanel.visible = true;
         await this.webcamPanel.open();
       },
@@ -516,13 +551,10 @@ export class VideoSourceControlNode extends HBox {
     };
     videoLoadedProperty.link(videoLoadedListener);
 
-    this.children = [videoComboBox, eyeButton, downloadButton, uploadButton, webcamButton];
+    this.children = [videoComboBox, eyeButton, fpsControl, downloadButton, uploadButton, webcamButton];
 
     this.disposeVideoSourceControl = () => {
-      if (headerRevertTimeout !== null) {
-        clearTimeout(headerRevertTimeout);
-        headerRevertTimeout = null;
-      }
+      this.cancelHeaderRevert();
       sources.webcamRecordingsProperty.unlink(userVideosListener);
       sources.uploadedVideosProperty.unlink(userVideosListener);
       sources.isUserVideoProperty.unlink(isUserVideoListener);
@@ -537,6 +569,10 @@ export class VideoSourceControlNode extends HBox {
       eyeOnIcon.dispose();
       eyeOffIcon.dispose();
       downloadButton.dispose();
+      fpsControl.dispose();
+      fpsPicker.dispose();
+      fpsLabel.dispose();
+      fpsVisibleProperty.dispose();
       uploadButton.dispose();
       webcamButton.dispose();
       // Created here, though TrackLabScreenView places it in the scene graph.
@@ -546,15 +582,26 @@ export class VideoSourceControlNode extends HBox {
     };
   }
 
+  private cancelHeaderRevert(): void {
+    if (this.headerRevertTimeout !== null) {
+      clearTimeout(this.headerRevertTimeout);
+      this.headerRevertTimeout = null;
+    }
+  }
+
   public override dispose(): void {
     this.disposeVideoSourceControl();
     super.dispose();
   }
 
   /**
-   * Reset the video source selection to the initial "none" state.
+   * Reset the video source selection to the initial "none" state and close the
+   * webcam panel, releasing the camera.
    */
   public reset(): void {
+    this.cancelHeaderRevert();
+    this.webcamPanel.cleanup();
+    this.webcamPanel.visible = false;
     this.lastLoadedValue = null;
     this.selectedVideoProperty.value = null;
   }

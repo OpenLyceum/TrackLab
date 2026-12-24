@@ -46,6 +46,8 @@ const TABLE_EMPTY_CELL_PADDING_X = 16;
 const TABLE_CELL_PADDING_Y = 3;
 const TABLE_CELL_PADDING_X = 6;
 
+const ROW_FOCUS_RING_WIDTH = 3;
+
 // ── Public types re-exported for DataTableNode ────────────────────────────────
 
 export type TableColors = {
@@ -58,9 +60,10 @@ export type TableColors = {
   symbolShadow: string;
   background: string;
   currentRow: string;
+  focusRing: string;
 };
 
-/** Seek the video to `frame`. Invoked when the user clicks a data row. */
+/** Seek the video to `frame`. Invoked when the user clicks a data row, or presses Enter or Space on it. */
 export type FrameSelectedCallback = (frame: number) => void;
 
 export type TableLabels = {
@@ -87,6 +90,7 @@ function colorsKey(colors: TableColors): string {
     colors.symbolShadow,
     colors.background,
     colors.currentRow,
+    colors.focusRing,
   ].join("|");
 }
 
@@ -250,6 +254,30 @@ function buildDataRow(
     event.stopPropagation();
     onFrameSelected(row.frame);
   });
+  // Same action from the keyboard. Up and Down move between rows, so the table is
+  // one tab stop however many points it holds (see TableRenderer.updateTabStop).
+  tr.tabIndex = -1;
+  tr.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      onFrameSelected(row.frame);
+    } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      const neighbor = event.key === "ArrowUp" ? tr.previousElementSibling : tr.nextElementSibling;
+      if (neighbor instanceof HTMLTableRowElement) {
+        neighbor.focus();
+      }
+    } else {
+      return;
+    }
+    // Keep the page from scrolling, and the sim's own hotkeys from also firing.
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  tr.addEventListener("focus", () => {
+    tr.style.boxShadow = `inset 0 0 0 ${ROW_FOCUS_RING_WIDTH}px ${colors.focusRing}`;
+  });
+  tr.addEventListener("blur", () => {
+    tr.style.boxShadow = "";
+  });
 
   const addCell = (text: string) => {
     const td = document.createElement("td");
@@ -354,6 +382,16 @@ export class TableRenderer {
         tr.scrollIntoView({ block: "nearest" });
       }
     }
+    this.updateTabStop();
+  }
+
+  /** Make one row reachable with Tab: the current frame's, or else the first. */
+  private updateTabStop(): void {
+    const rows = [...this.frameRowMap.values()];
+    const tabStop = (this.currentFrame !== null && this.frameRowMap.get(this.currentFrame)) || rows[0];
+    for (const tr of rows) {
+      tr.tabIndex = tr === tabStop ? 0 : -1;
+    }
   }
 
   /** Apply user-set max-width / max-height to the wrapper CSS. */
@@ -362,6 +400,11 @@ export class TableRenderer {
     this.currentMaxHeight = maxHeight;
     this.wrapper.style.maxWidth = `${maxWidth}px`;
     this.wrapper.style.maxHeight = `${maxHeight}px`;
+  }
+
+  /** Restore the initial size limits. */
+  public resetDimensions(): void {
+    this.applyDimensions(MAX_TABLE_WIDTH, MAX_TABLE_HEIGHT);
   }
 
   /** Current user-set max width. */

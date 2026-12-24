@@ -30,13 +30,17 @@ on the same image features.
 
 ## Which observation belongs to a frame?
 
-Time t is stored in seconds. The frame index is the nearest integer to
-t times the frame rate. The model accepts 1–120 frames/s and starts at 30.
+Time t is stored in seconds and is always the presentation time of a frame.
+WebM and MP4 files list these times, so TrackLab reads them from uploads and
+carries them for the WebM samples. The frame index is then the position in that
+list. When a file does not list its frames, the index is the nearest integer to
+t times the frame rate, which starts at 30 frames/s and can be set from 1 to 240.
 A changed rate renumbers points without changing their timestamps.
 If two points then share an index on one track, only the first survives.
 
 Marking a frame again manually replaces the observation. Automatic tracking
-preserves an existing observation. The tracker compares a selected patch
+preserves an existing observation. It records the center of the selected region,
+then steps through every later frame. The tracker compares a selected patch
 with nearby image regions and uses the center of the best accepted match.
 A rejected match can leave a gap. The most recently deleted point can be
 restored.
@@ -64,10 +68,10 @@ acceleration. Those two observations alone cannot establish uniform motion.
 A single scale assumes planar motion without appreciable perspective
 or lens distortion. Camera motion, blur and changes in the object's
 appearance can displace the tracked center. Differentiation magnifies
-position noise, especially in acceleration. Sample clips use their
-encoded frame counts and nominal rate (30 or 29.97 frames/s); variable-rate
-WebM captures can still vary slightly from uniform frame spacing, so a
-single nominal-frame step need not align with every packet timestamp.
+position noise, especially in acceleration. The four WebM samples have a
+variable rate: their frames are 31 to 49 ms apart, and points carry those
+times. Webcam recordings are treated as evenly spaced at the rate chosen in
+the recording panel, although the camera may not be perfectly regular.
 
 ## References
 

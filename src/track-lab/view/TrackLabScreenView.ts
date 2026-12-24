@@ -6,7 +6,7 @@
  */
 
 import { DerivedProperty } from "scenerystack/axon";
-import { Vector2 } from "scenerystack/dot";
+import { type Bounds2, Vector2 } from "scenerystack/dot";
 import { type EmptySelfOptions, optionize } from "scenerystack/phet-core";
 import { Node, RichDragListener } from "scenerystack/scenery";
 import { InfoButton, ResetAllButton } from "scenerystack/scenery-phet";
@@ -209,6 +209,11 @@ export class TrackLabScreenView extends ScreenView {
         // Restore the panel to its initial layout position (model.reset() does not
         // reset panelPositionProperty, so we do it explicitly here).
         model.playback.panelPositionProperty.value = initialPanelPos;
+        dataTableNode.reset();
+        kinematicsGraph.reset();
+        infoDialogNode.reset();
+        dataTableNode.top = this.layoutBounds.top + SCREEN_TOP_MARGIN;
+        layoutAnalysisPanels(this.visibleBoundsProperty.value);
       },
     });
     this.addChild(resetAllButton);
@@ -263,6 +268,16 @@ export class TrackLabScreenView extends ScreenView {
       webcamPanel.centerY = this.videoPlayerNode.centerY;
     });
 
+    // The table and the graph can be dragged, so Reset All needs this layout too.
+    const layoutAnalysisPanels = (visibleBounds: Bounds2): void => {
+      // Data table: anchor to the right with fixed margin from visible edge
+      dataTableNode.right = visibleBounds.maxX - RESET_BUTTON_MARGIN - 20;
+
+      // Kinematics graph: right edge tracks the visible right boundary.
+      kinematicsGraph.right = visibleBounds.maxX;
+      kinematicsGraph.bottom = resetAllButton.top - KINEMATICS_GRAPH_BOTTOM_MARGIN;
+    };
+
     // ── Reactive visible-bounds layout ───────────────────────────────────────
     // visibleBoundsProperty extends beyond layoutBounds when the browser window
     // is wider/taller than the default layout. All right-edge anchors are linked
@@ -291,15 +306,9 @@ export class TrackLabScreenView extends ScreenView {
       infoDialogNode.centerX = this.layoutBounds.centerX;
       infoDialogNode.bottom = infoButton.top - RESET_BUTTON_MARGIN;
 
-      // Data table: anchor to the right with fixed margin from visible edge
-      dataTableNode.right = visibleBounds.maxX - RESET_BUTTON_MARGIN - 20;
-
-      // Kinematics graph: right edge tracks the visible right boundary.
-      kinematicsGraph.right = visibleBounds.maxX;
-
-      // Both of these depend on resetAllButton's final position (set above),
+      // These depend on resetAllButton's final position (set above),
       // so they are wired here inside the same link.
-      kinematicsGraph.bottom = resetAllButton.top - KINEMATICS_GRAPH_BOTTOM_MARGIN;
+      layoutAnalysisPanels(visibleBounds);
       playbackControlsNode.centerY = resetAllButton.centerY;
     });
 

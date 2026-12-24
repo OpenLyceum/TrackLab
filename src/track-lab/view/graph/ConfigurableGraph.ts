@@ -373,8 +373,10 @@ export class ConfigurableGraph extends Node {
     super.dispose();
   }
 
+  /** Restore the initial axes, zoom and size. */
   public reset(): void {
-    this.graphVisibleProperty.reset();
+    this.xPropertyProperty.reset();
+    this.yPropertyProperty.reset();
     if (this.graphWidth !== this.initialWidth || this.graphHeight !== this.initialHeight) {
       this.resizeGraph(this.initialWidth, this.initialHeight);
     }

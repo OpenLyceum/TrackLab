@@ -50,6 +50,9 @@
     "stepBackward": "Step Backward",
     "stepForward": "Step Forward",
     "rewindToStart": "Rewind to Start",
+    "moveCrosshair": "Move Crosshair",
+    "moveCrosshairFine": "Move Crosshair in Smaller Steps",
+    "recordPoint": "Record Point at Crosshair",
     "erasePoint": "Erase Point at Current Frame",
     "resetZoom": "Reset Zoom",
     "zoomInOut": "Zoom In/Out",
@@ -59,7 +62,8 @@
     "dragToSelect": "Drag on video to select object to track",
     "videoTrackingArea": "Video tracking area — drag to select object to track",
     "trackingInitFailed": "Tracking initialisation failed. Try again.",
-    "framesTracked": "● {{count}} frames"
+    "framesTracked": "● {{count}} frames",
+    "trackLimit": "No more tracks can be added. Select a track to continue it."
   },
   "calibration": {
     "pointsTooClose": "Points too close — move apart to calibrate",
@@ -151,9 +155,9 @@
     "addTrackTitle": "4. Add a Track",
     "addTrackBody": "In the Tracks panel, click “+ Add Track” to create a new track (A, B, C…). Up to 4 tracks can be active at a time.",
     "digitizeTitle": "5. Digitize Frame by Frame",
-    "digitizeBody": "Select a track and click the object’s position in the video. Enable the Magnifier for precision. The video advances one frame after each click. Click the same frame again to move a point, or press Delete to erase it.",
+    "digitizeBody": "Select a track and click the object’s position in the video. Enable the Magnifier for precision. The video advances one frame after each click. Click the same frame again to move a point, or press Delete to erase it. On a touch screen, drag until the crosshair sits on the object, then lift your finger.",
     "autoTrackTitle": "Auto-Tracking",
-    "autoTrackBody": "Enable Auto-Tracking in the control panel, then drag a selection box around the object. TrackLab will track it automatically across the remaining frames.",
+    "autoTrackBody": "Enable Auto-Tracking in the control panel, then drag a selection box around the object. TrackLab steps through the remaining frames and records the object in each one. Points go to the selected track, or to a new one if none is selected.",
     "measuringTapeTitle": "Measuring Tape",
     "measuringTapeBody": "Enable the Measuring Tape from the control panel. Drag the two endpoints to measure real-world distances anywhere on the video.",
     "angleToolTitle": "Angle Tool",
@@ -161,7 +165,7 @@
     "kinematicsGraphTitle": "Kinematics Graph",
     "kinematicsGraphBody": "The configurable graph plots any two quantities against each other. Choose from position, velocity, acceleration, speed, or time on each axis.",
     "dataTableTitle": "Data Table",
-    "dataTableBody": "All digitized points appear in a table showing frame, time, and position. Click the CSV button to download your data."
+    "dataTableBody": "All digitized points appear in a table showing frame, time, and position. Click the CSV button to download your data. Click a row to go to its frame."
   },
   "a11y": {
     "sim": {
@@ -170,7 +174,8 @@
       "videoPlayer": "Video player",
       "videoScrubber": "Video timeline — drag to seek",
       "rewindToStart": "Rewind to start",
-      "digitizingArea": "Video digitizing area — click to record the position of the active track, or press Delete to erase the point at this frame",
+      "digitizingArea": "Video digitizing area",
+      "digitizingHelp": "Click the object to record its position on the active track. With the keyboard, move the crosshair with the arrow keys, hold Shift for smaller steps, and press Enter or Space to record. Press Delete to erase the point at this frame.",
       "digitizeTrack": "Digitize track {{symbol}}",
       "removeTrack": "Remove track {{symbol}}",
       "erasePoint": "Erase the digitized point at the current frame",
@@ -232,7 +237,8 @@
         "calibrationHidden": "Calibration tool hidden.",
         "trackAddedPattern": "Added track {{symbol}}.",
         "trackRemovedPattern": "Removed track {{symbol}}.",
-        "pointRecordedPattern": "Point recorded for track {{symbol}} at frame {{frame}}."
+        "pointRecordedPattern": "Point recorded for track {{symbol}} at frame {{frame}}.",
+        "crosshairPositionPattern": "Crosshair at x = {{x}}, y = {{y}} {{unit}}."
       }
     }
   },

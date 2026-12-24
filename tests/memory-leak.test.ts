@@ -7,7 +7,7 @@
  * a block scope) so local strong references die when the helper returns.
  */
 
-import { BooleanProperty, NumberProperty, Property, type TReadOnlyProperty } from "scenerystack/axon";
+import { BooleanProperty, Property, type TReadOnlyProperty } from "scenerystack/axon";
 import { Color, globalHotkeyRegistry, KeyboardDragDirectionToKeyStringPropertiesMap, Node } from "scenerystack/scenery";
 import { describe, expect, it, vi } from "vitest";
 import { OpenCVTracker } from "../src/common/tracking/OpenCVTracker.js";
@@ -104,14 +104,13 @@ describe("Memory leak regression", () => {
   it("PlaybackControlsNode leaves no listeners on currentTimeProperty after dispose", () => {
     const playback = new VideoPlaybackModel();
     const tracking = new TrackingModel();
-    const videoElement = document.createElement("video");
 
     const baseline = listenerCount(playback.currentTimeProperty);
     // The step buttons' enabled state derives from isPlayingProperty.
     const isPlayingBaseline = listenerCount(playback.isPlayingProperty);
 
     for (let i = 0; i < 3; i++) {
-      const node = new PlaybackControlsNode(playback, tracking, videoElement, noop, noop, noop);
+      const node = new PlaybackControlsNode(playback, tracking, noop, noop, noop);
       node.dispose();
     }
 
@@ -122,10 +121,9 @@ describe("Memory leak regression", () => {
   it("PlaybackControlsNode scrubber rebuilds do not accumulate listeners", () => {
     const playback = new VideoPlaybackModel();
     const tracking = new TrackingModel();
-    const videoElement = document.createElement("video");
 
     const baseline = listenerCount(playback.currentTimeProperty);
-    const node = new PlaybackControlsNode(playback, tracking, videoElement, noop, noop, noop);
+    const node = new PlaybackControlsNode(playback, tracking, noop, noop, noop);
 
     const afterConstruct = listenerCount(playback.currentTimeProperty);
     // Each of these triggers replaceScrubber().
@@ -158,7 +156,6 @@ const sharedXProperty = new Property<PlottableProperty>(TIME_PLOTTABLE);
 const sharedYProperty = new Property<PlottableProperty>(POSITION_PLOTTABLE);
 const sharedPlayback = new VideoPlaybackModel();
 const sharedTracking = new TrackingModel();
-const sharedVideoElement = document.createElement("video");
 const videoLoadedProperty = new BooleanProperty(true);
 const graphPreferences = new TrackLabPreferencesModel();
 const graphListParent = new Node();
@@ -196,7 +193,6 @@ function createTrackerWithLiveWorker(): OpenCVTracker {
 const trackLabModel = new TrackLabModel();
 const componentVideoElement = document.createElement("video");
 const autoTrackingShownProperty = new BooleanProperty(true);
-const webcamFrameRateProperty = new NumberProperty(30);
 const stringManager = StringManager.getInstance();
 const autoTrackerStrings = stringManager.getAutoTrackerStrings();
 const dataTableStrings = stringManager.getDataTableStrings();
@@ -212,6 +208,8 @@ const autoTrackerLinkedProperties: readonly object[] = [
 ];
 const digitizingOverlayLinkedProperties: readonly object[] = [
   trackLabA11y.digitizingAreaStringProperty,
+  trackLabA11y.digitizingHelpStringProperty,
+  autoTrackingShownProperty,
   trackLabModel.playback.videoDimensionsProperty,
   trackLabModel.playback.currentTimeProperty,
   trackLabModel.playback.frameRateProperty,
@@ -251,7 +249,6 @@ const webcamPanelLinkedProperties: readonly object[] = [
   webcamStrings.recordFromWebcamStringProperty,
   stringManager.getUiStrings().fpsStringProperty,
   stringManager.getVideoStrings().frameRateStringProperty,
-  webcamFrameRateProperty,
   // Linked by hand to style the preview and review <video> elements.
   TrackLabColors.videoBackgroundColorProperty,
 ];
@@ -259,9 +256,9 @@ const webcamPanelLinkedProperties: readonly object[] = [
 const createAutoTrackerNode = () =>
   new AutoTrackerNode(componentVideoElement, autoTrackingShownProperty, {
     tracking: trackLabModel.tracking,
-    videoDimensionsProperty: trackLabModel.playback.videoDimensionsProperty,
-    timeToFrame: (time: number) => trackLabModel.playback.timeToFrame(time),
+    playback: trackLabModel.playback,
     modelViewTransformProperty: trackLabModel.overlayTools.modelViewTransformProperty,
+    waitForFrame: () => Promise.resolve(),
   });
 const createDigitizingOverlayNode = () =>
   new DigitizingOverlayNode(
@@ -271,6 +268,8 @@ const createDigitizingOverlayNode = () =>
       playback: trackLabModel.playback,
       magnifyVideoProperty: trackLabModel.overlayTools.magnifyVideoProperty,
       modelViewTransformProperty: trackLabModel.overlayTools.modelViewTransformProperty,
+      unitProperty: trackLabModel.overlayTools.calibUnitProperty,
+      autoTrackingShownProperty,
       recordPoint: noop,
       erasePoint: noop,
     },
@@ -283,8 +282,7 @@ const createDataTableNode = () =>
     trackLabModel.playback.videoLoadedProperty,
     trackLabModel.overlayTools.calibUnitProperty,
   );
-const createWebcamPanel = () =>
-  new WebcamPanel({ frameRateProperty: webcamFrameRateProperty, onVideoReady: noop, onCancel: noop });
+const createWebcamPanel = () => new WebcamPanel({ onVideoReady: noop, onCancel: noop });
 
 describeDisposalLeaks([
   {
@@ -321,7 +319,7 @@ describeDisposalLeaks([
   },
   {
     name: "PlaybackControlsNode",
-    create: () => new PlaybackControlsNode(sharedPlayback, sharedTracking, sharedVideoElement, noop, noop, noop),
+    create: () => new PlaybackControlsNode(sharedPlayback, sharedTracking, noop, noop, noop),
   },
   {
     name: "CoordinateSystemNode",
@@ -530,21 +528,22 @@ const videoSourceControlLinkedProperties: readonly object[] = [
   trackLabModel.sources.webcamRecordingsProperty,
   trackLabModel.sources.uploadedVideosProperty,
   trackLabModel.sources.isUserVideoProperty,
+  trackLabModel.playback.frameTimesProperty,
   trackLabModel.playback.isPlayingProperty,
   trackLabModel.playback.frameRateProperty,
   sourceVideoContentVisibleProperty,
   sourceVideoLoadedProperty,
   // The WebcamPanel it creates.
-  ...webcamPanelLinkedProperties.filter((property) => property !== webcamFrameRateProperty),
+  ...webcamPanelLinkedProperties,
 ];
 
 const createVideoSourceControlNode = () =>
   new VideoSourceControlNode(
     trackLabModel.sources,
-    trackLabModel.playback.isPlayingProperty,
+    trackLabModel.playback,
     trackLabModel,
-    trackLabModel.playback.frameRateProperty,
     sourceListParent,
+    noop,
     noop,
     noop,
     sourceVideoContentVisibleProperty,
@@ -569,7 +568,7 @@ const videoPlayerLinkedProperties: readonly object[] = [
   TrackLabColors.resizeHandleColorProperty,
   // The resize handle's keyboard drag hotkeys derive from these module-level key strings.
   ...(KeyboardDragDirectionToKeyStringPropertiesMap.get("leftRight") ?? []),
-  ...digitizingOverlayLinkedProperties,
+  ...digitizingOverlayLinkedProperties.filter((property) => property !== autoTrackingShownProperty),
   ...videoSourceControlLinkedProperties.filter(
     (property) => property !== sourceVideoContentVisibleProperty && property !== sourceVideoLoadedProperty,
   ),

@@ -70,10 +70,13 @@ export class TrackLabModel {
    * so it never clobbers a hand-placed point.
    */
   public recordTrackPoint(trackId: string, pixelPoint: Vector2): void {
-    const time = this.playback.currentTimeProperty.value;
+    // Clicking a moving picture: stop on the frame that was on screen.
+    this.playback.isPlayingProperty.value = false;
     // Same derivation as deleteTrackPointAtCurrentFrame(), so the frame a click
     // writes is exactly the frame the erase button targets.
     const frame = this.playback.currentFrameProperty.value;
+    // The frame's own time: the scrubber can leave the clock between two frames.
+    const time = this.playback.frameToTime(frame);
     const modelPt = this.overlayTools.modelViewTransformProperty.value.inversePosition2(pixelPoint);
     this.tracking.addOrReplacePointOnTrack(trackId, frame, time, modelPt.x, modelPt.y);
   }
@@ -97,12 +100,16 @@ export class TrackLabModel {
 
   // ── Video source activation ─────────────────────────────────────────────
   // Each method sets all affected sub-model properties atomically so that no
-  // intermediate state is visible to subscribers.
+  // intermediate state is visible to subscribers. The playback model is unloaded
+  // first: the previous video's duration must not enable the controls while the
+  // new one loads, or after it fails to.
 
   /** Activate a webcam recording as the current video source. */
   public activateRecording(recording: WebcamRecording): void {
     this.tracking.reset();
+    this.playback.unload();
     this.sources.isUserVideoProperty.value = true;
+    this.playback.frameTimesProperty.value = null;
     this.playback.frameRateProperty.value = recording.fps;
     this.playback.totalFrameCountProperty.value = 0;
     this.sources.currentWebcamBlobProperty.value = recording.blob;
@@ -111,18 +118,25 @@ export class TrackLabModel {
   /** Activate an uploaded video as the current video source. */
   public activateUpload(upload: UploadedVideo): void {
     this.tracking.reset();
+    this.playback.unload();
     this.sources.isUserVideoProperty.value = true;
+    this.playback.frameTimesProperty.value = upload.frameTimes;
     this.playback.frameRateProperty.value = upload.fps;
-    this.playback.totalFrameCountProperty.value = upload.frameCount ?? 0;
+    this.playback.totalFrameCountProperty.value = upload.frameTimes?.length ?? 0;
     this.sources.currentWebcamBlobProperty.value = upload.blob;
   }
 
-  /** Activate a bundled (sample) video as the current video source. */
-  public activateBundledVideo(frameCount: number, fps: number): void {
+  /**
+   * Activate a bundled (sample) video as the current video source.
+   * @param frameTimes - real frame times, for clips with a variable frame rate
+   */
+  public activateBundledVideo(frameCount: number, fps: number, frameTimes: readonly number[] | null = null): void {
     this.tracking.reset();
+    this.playback.unload();
     this.sources.isUserVideoProperty.value = false;
     this.sources.currentWebcamBlobProperty.value = null;
     this.playback.totalFrameCountProperty.value = frameCount;
+    this.playback.frameTimesProperty.value = frameTimes;
     this.playback.frameRateProperty.value = fps;
   }
 
