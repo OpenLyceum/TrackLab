@@ -116,6 +116,7 @@ export class PlaybackControlsNode extends HBox {
       playPauseStepButtonOptions: {
         includeStepBackwardButton: true,
         stepBackwardButtonOptions: {
+          accessibleName: StringManager.getInstance().getKeyboardShortcutsStrings().stepBackwardStringProperty,
           listener: onStepBackward,
           enabledProperty: stepButtonsEnabledProperty,
         },
